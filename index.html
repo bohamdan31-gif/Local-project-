@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GS Daily Check" />
+  <title>Ground Station Daily Shift Check</title>
+  <style>
+    /* ==================== DESIGN SYSTEM TOKENS (ui-ux-pro-max: Apple Native + Bento + Ops Dark) ==================== */
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-glass: rgba(255, 255, 255, 0.84);
+      --border: #d1d5db;
+      --border-soft: rgba(15, 23, 42, 0.08);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --primary: #0071e3;
+      --primary-hover: #005bb5;
+      --primary-soft: rgba(0, 113, 227, 0.11);
+      --ok: #16a34a;
+      --ok-bg: #dcfce7;
+      --ok-border: #86efac;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --warn-border: #fcd34d;
+      --bad: #dc2626;
+      --bad-bg: #fee2e2;
+      --bad-border: #fca5a5;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+      --modal-shadow: 0 28px 64px rgba(15, 23, 42, 0.25);
+      --backdrop: rgba(15, 23, 42, 0.40);
+      --radius: 16px;
+      --radius-md: 12px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    body.dark {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #19243d;
+      --surface-glass: rgba(19, 28, 49, 0.84);
+      --border: #2c3b59;
+      --border-soft: rgba(148, 163, 184, 0.14);
+      --text: #e2e8f0;
+      --text-muted: #cbd5e1;
+      --text-soft: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --primary-soft: rgba(56, 189, 248, 0.14);
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.15);
+      --ok-border: rgba(34, 197, 94, 0.42);
+      --warn: #fbbf24;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --warn-border: rgba(251, 191, 36, 0.42);
+      --bad: #f87171;
+      --bad-bg: rgba(239, 68, 68, 0.15);
+      --bad-border: rgba(248, 113, 113, 0.42);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.36);
+      --modal-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+      --backdrop: rgba(4, 8, 18, 0.72);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg); color: var(--text);
+      line-height: 1.45; min-height: 100vh;
+      transition: background 0.22s ease, color 0.22s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: 15px; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--primary); outline-offset: 2px;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .num-tabular { font-variant-numeric: tabular-nums; }
+    .svg-icon { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ==================== TRANSLUCENT HEADER ==================== */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: var(--surface-glass);
+      backdrop-filter: saturate(180%) blur(18px);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 10px 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+      color: #fff; display: grid; place-items: center;
+      box-shadow: 0 4px 12px rgba(0, 113, 227, 0.28);
+    }
+    body.dark .brand-badge { color: #0b1120; box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28); }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+    .brand .sub { font-size: 12px; color: var(--text-soft); }
+
+    .nav-tabs {
+      display: flex; gap: 6px; background: var(--surface-2);
+      padding: 4px; border-radius: 12px; border: 1px solid var(--border-soft);
+    }
+    .nav-tab {
+      border: none; background: transparent; color: var(--text-muted);
+      padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 14px;
+      cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 7px;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active { background: var(--primary); color: #fff; box-shadow: var(--shadow-sm); }
+    body.dark .nav-tab.active { color: #0b1120; }
+
+    .theme-btn {
+      border: 1px solid var(--border-soft); background: var(--surface); color: var(--text);
+      padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 13px;
+      cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: var(--shadow-sm); transition: 0.18s ease;
+    }
+    .theme-btn:hover { border-color: var(--primary); }
+
+    /* ==================== BUTTONS (44px+ iOS Touch Targets, >= 8px gap) ==================== */
+    .btn {
+      border: 1px solid var(--border-soft); background: var(--surface); color: var(--text);
+      padding: 9px 16px; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer;
+      min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: var(--shadow-sm); transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { border-color: var(--border); }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    body.dark .btn-primary { color: #0b1120; }
+    .btn-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .btn-sm { min-height: 40px; padding: 6px 13px; font-size: 13.5px; border-radius: 9px; }
+    .btn-danger { color: var(--bad); border-color: var(--bad-border); background: var(--bad-bg); }
+
+    /* ==================== CONTAINER & ACTION BAR ==================== */
+    .container { max-width: 1400px; margin: 0 auto; padding: 18px; }
+
+    .action-strip {
+      background: var(--surface); border: 1px solid var(--border-soft);
+      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .action-strip-info { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-muted); }
+    .action-strip-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .field-label {
+      display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--text-soft); margin-bottom: 6px;
+    }
+
+    .pill-group {
+      display: flex; background: var(--surface-2); border: 1px solid var(--border-soft);
+      padding: 6px; border-radius: 12px; gap: 8px; flex-wrap: wrap;
+    }
+    .pill {
+      border: 1px solid transparent; background: var(--surface); color: var(--text-muted);
+      min-height: 44px; padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 14px;
+      cursor: pointer; flex: 1 1 auto; text-align: center; box-shadow: var(--shadow-sm);
+      transition: 0.15s ease;
+    }
+    .pill.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+    body.dark .pill.selected { color: #0b1120; }
+
+    .input, select.input, textarea.input {
+      width: 100%; min-height: 44px; padding: 9px 13px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      transition: border-color 0.15s ease;
+    }
+
+    /* ==================== WORKSPACE SPLIT ==================== */
+    .workspace { display: grid; grid-template-columns: 290px 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 920px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar { position: static !important; }
+    }
+
+    .sidebar {
+      position: sticky; top: 82px; background: var(--surface);
+      border: 1px solid var(--border-soft); border-radius: var(--radius);
+      padding: 14px; box-shadow: var(--shadow);
+    }
+
+    .progress-box {
+      display: flex; align-items: center; gap: 14px;
+      padding: 4px 4px 14px; border-bottom: 1px solid var(--border-soft); margin-bottom: 10px;
+    }
+    .ring-wrap { position: relative; width: 52px; height: 52px; flex-shrink: 0; }
+    .ring-wrap svg { transform: rotate(-90deg); width: 52px; height: 52px; }
+    .ring-bg { fill: none; stroke: var(--surface-2); stroke-width: 5; }
+    .ring-fg { fill: none; stroke: var(--ok); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.3s ease; }
+    .ring-pct {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+
+    .sec-nav { display: flex; flex-direction: column; gap: 6px; }
+    .sec-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; text-align: left; padding: 10px 12px; min-height: 46px;
+      border-radius: 11px; border: 1px solid transparent; background: transparent;
+      color: var(--text); font-weight: 600; font-size: 13.5px; cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .sec-btn:hover { background: var(--surface-2); }
+    .sec-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+
+    .badge {
+      font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border-soft);
+      color: var(--text-soft); white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .badge.done { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+    .badge.alert { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-border); }
+
+    /* ==================== BENTO DEVICE CARDS ==================== */
+    .card {
+      background: var(--surface); border: 1px solid var(--border-soft);
+      border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border-soft);
+    }
+    .card-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+    .card-subtitle { font-size: 13px; color: var(--text-soft); margin-top: 2px; }
+
+    .device-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px;
+    }
+    @media (max-width: 600px) { .device-grid { grid-template-columns: 1fr; } }
+
+    .device-card {
+      background: var(--surface-2); border: 1px solid var(--border-soft);
+      border-radius: 14px; padding: 14px; transition: border-color 0.18s ease;
+    }
+    .device-card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft);
+    }
+    .device-card-title {
+      font-size: 14.5px; font-weight: 700; color: var(--text);
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .dot-ind { width: 8px; height: 8px; border-radius: 999px; background: var(--border); }
+    .dot-ind.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+    .dot-ind.bad { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-bg); }
+
+    .item-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px; border-radius: 11px; background: var(--surface);
+      border: 1px solid var(--border-soft); margin-bottom: 8px; cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .item-row:last-child { margin-bottom: 0; }
+    .item-row:hover { border-color: var(--primary); }
+    .item-row.state-ok { border-left: 4px solid var(--ok); }
+    .item-row.state-warn { border-left: 4px solid var(--warn); background: var(--warn-bg); }
+    .item-row.state-bad { border-left: 4px solid var(--bad); background: var(--bad-bg); }
+
+    .item-name { font-weight: 600; font-size: 14px; }
+    .item-ref { font-size: 11.5px; color: var(--text-soft); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .toggle-pair { display: flex; gap: 8px; flex-shrink: 0; }
+    .opt-btn {
+      min-height: 44px; min-width: 70px; padding: 6px 12px; border-radius: 9px;
+      border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text-muted);
+      font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.14s ease;
+    }
+    .opt-btn.sel-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .opt-btn.sel-neutral { background: var(--primary); border-color: var(--primary); color: #fff; }
+    body.dark .opt-btn.sel-neutral { color: #0b1120; }
+    .opt-btn.sel-bad { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+    .num-inline { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .num-input-sm {
+      width: 96px; min-height: 44px; padding: 6px 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+    }
+
+    .status-chip { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+    .chip-ok { background: var(--ok-bg); color: var(--ok); }
+    .chip-warn { background: var(--warn-bg); color: var(--warn); }
+    .chip-bad { background: var(--bad-bg); color: var(--bad); }
+
+    /* ==================== FLOATING STEP-BY-STEP FOCUS WINDOW ==================== */
+    .float-backdrop {
+      position: fixed; inset: 0; z-index: 90; background: var(--backdrop);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; align-items: flex-start; justify-content: center;
+      padding: max(22px, 6.5vh) 18px 18px; overflow-y: auto;
+    }
+    .float-backdrop.open { display: flex; }
+
+    .float-card {
+      width: 100%; max-width: 560px; background: var(--surface);
+      border: 1px solid var(--border-soft); border-radius: 22px; overflow: hidden;
+      box-shadow: var(--modal-shadow); animation: popIn 0.16s ease-out;
+    }
+    body.dark .float-card {
+      border-color: rgba(56, 189, 248, 0.35);
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(56, 189, 248, 0.12);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.97) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .float-progress-bar { height: 4px; background: var(--surface-2); width: 100%; }
+    .float-progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.2s ease; }
+    .float-inner { padding: 20px 24px 22px; }
+
+    .float-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .float-crumb { font-size: 13px; font-weight: 600; color: var(--text-soft); }
+    .float-close {
+      width: 38px; height: 38px; border-radius: 999px; border: none;
+      background: var(--surface-2); color: var(--text-muted);
+      cursor: pointer; display: grid; place-items: center;
+    }
+    .float-title { margin: 0 0 12px; font-size: 26px; font-weight: 800; letter-spacing: -0.3px; }
+    .float-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .info-chip {
+      font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border-soft);
+      color: var(--text-muted); font-variant-numeric: tabular-nums;
+    }
+
+    .float-input-box {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      padding: 12px 16px; border-radius: 16px; border: 2px solid var(--primary);
+      background: var(--surface-2); margin-bottom: 12px;
+    }
+    .float-num-input {
+      width: 185px; border: none; background: transparent; color: var(--text);
+      font-size: 38px; font-weight: 800; text-align: center; outline: none;
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    }
+    .float-unit { font-size: 20px; font-weight: 700; color: var(--text-soft); }
+
+    .float-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .float-opt-btn {
+      min-height: 70px; font-size: 19px; font-weight: 700; border-radius: 14px;
+      border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: 0.12s ease;
+    }
+    .float-opt-btn.sel-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .float-opt-btn.sel-neutral { background: var(--primary); border-color: var(--primary); color: #fff; }
+    body.dark .float-opt-btn.sel-neutral { color: #0b1120; }
+    .float-opt-btn.sel-bad { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+    .auto-bar-wrap {
+      min-height: 36px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 16px; font-size: 12.5px; color: var(--text-soft); flex-wrap: wrap;
+    }
+    .auto-toggle {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid var(--border-soft); background: var(--surface-2);
+      color: var(--text-muted); font-weight: 700; font-size: 12px; cursor: pointer; min-height: 36px;
+    }
+    .auto-toggle.on { border-color: var(--ok-border); background: var(--ok-bg); color: var(--ok); }
+    .float-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-top: 14px; border-top: 1px solid var(--border-soft);
+    }
+
+    /* ==================== SIGNATURE, HUB & CONFIG ==================== */
+    .group-header {
+      font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--primary); margin: 18px 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border-soft);
+    }
+    .group-header:first-child { margin-top: 0; }
+
+    .sig-box { border: 2px dashed var(--border); border-radius: 14px; background: #ffffff; touch-action: none; overflow: hidden; }
+    canvas#sigCanvas { display: block; width: 100%; height: 150px; cursor: crosshair; touch-action: none; }
+
+    .section-footer {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-soft);
+    }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border-soft);
+      border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+      display: flex; align-items: center; gap: 14px;
+    }
+    .stat-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: var(--primary-soft); color: var(--primary);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .stat-val { font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .stat-lbl { font-size: 12px; color: var(--text-soft); font-weight: 600; margin-top: 2px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
+    th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-soft); background: var(--surface-2); }
+    .chart-box { width: 100%; overflow-x: auto; padding: 10px 0; }
+
+    .cfg-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--border-soft); margin-bottom: 8px;
+    }
+    .cfg-range-inputs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cfg-mini-inp {
+      width: 82px; min-height: 38px; padding: 4px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: var(--backdrop); z-index: 100;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); color: var(--text); width: 100%; max-width: 960px;
+      max-height: 92vh; overflow-y: auto; border-radius: 18px; padding: 22px; box-shadow: var(--modal-shadow);
+    }
+
+    /* Toast Notification (Replaces jarring native alerts) */
+    .toast-host {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      z-index: 120; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      background: #0f172a; color: #f8fafc; padding: 11px 18px; border-radius: 999px;
+      font-size: 13.5px; font-weight: 600; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      display: inline-flex; align-items: center; gap: 8px;
+      animation: toastUp 0.2s ease-out;
+    }
+    body.dark .toast { background: #f1f5f9; color: #0f172a; }
+    @keyframes toastUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .topbar, .no-print, #view-entry, #view-hub, #view-config, .float-backdrop, .toast-host { display: none !important; }
+      .modal-backdrop { position: static !important; background: transparent !important; display: block !important; padding: 0 !important; }
+      .modal { max-width: 100% !important; max-height: none !important; box-shadow: none !important; padding: 0 !important; }
+    }
+  </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1f33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Checklist">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">
+        <svg class="svg-icon" style="width:22px; height:22px;" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="2"/>
+          <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
+          <path d="M7.76 16.24a6 6 0 0 1 0-8.49"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          <path d="M4.93 19.07a10 10 0 0 1 0-14.14"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Ground Station Daily Shift Check</h1>
+        <div class="sub">6-Page Operations Checklist · Auto-Saved Draft</div>
+      </div>
+    </div>
+
+    <div class="nav-tabs" role="tablist">
+      <button class="nav-tab active" onclick="switchTab('entry', this)">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Shift Check
+      </button>
+      <button class="nav-tab" onclick="switchTab('hub', this)">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
+        Data Hub &amp; Compare
+      </button>
+      <button class="nav-tab" onclick="switchTab('config', this)">
+        <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Setup &amp; Ranges
+      </button>
+    </div>
+
+    <div class="top-actions">
+      <button class="theme-btn" id="themeToggleBtn" onclick="toggleDarkMode()"></button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== TAB 1: DATA ENTRY ==================== -->
+    <section id="view-entry">
+      <div class="action-strip">
+        <div class="action-strip-info">
+          <svg class="svg-icon" style="color:var(--primary);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>Complete the 6 pages below, then select <strong>Shift, Shift In-Charge, Date/Time &amp; Signature</strong> in Sign-Off.</span>
+        </div>
+        <div class="action-strip-btns">
+          <button class="btn btn-primary" onclick="openGuidedAt(0)">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none"/></svg>
+            Start Guided Check
+          </button>
+          <button class="btn btn-sm" onclick="copyFixedFromLast()" title="Copy fixed frequencies">
+            <svg class="svg-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy Fixed Freqs
+          </button>
+          <button class="btn btn-sm btn-danger" onclick="resetCurrentForm()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            Clear Draft
+          </button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <aside class="sidebar">
+          <div class="progress-box">
+            <div class="ring-wrap">
+              <svg viewBox="0 0 52 52">
+                <circle class="ring-bg" cx="26" cy="26" r="21"></circle>
+                <circle class="ring-fg" id="progressRingFg" cx="26" cy="26" r="21" stroke-dasharray="131.95" stroke-dashoffset="131.95"></circle>
+              </svg>
+              <div class="ring-pct" id="progressPct">0%</div>
+            </div>
+            <div>
+              <div style="font-size:13px; font-weight:700;">Shift Progress</div>
+              <div style="font-size:12px; color:var(--text-soft);" class="num-tabular" id="progressText">0 / 0 completed</div>
+            </div>
+          </div>
+          <div class="sec-nav" id="sectionNav"></div>
+        </aside>
+
+        <div>
+          <div class="card" id="activeSectionCard"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DATA HUB & COMPARISON ==================== -->
+    <section id="view-hub" class="hidden">
+      <div class="stats-grid" id="hubStats"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Parameter Comparison &amp; Trend</h2>
+            <div class="card-subtitle">Compare numerical readings across shifts to spot drift early</div>
+          </div>
+          <div style="min-width: 310px;">
+            <select id="compareParamSelect" class="input" onchange="renderComparison()"></select>
+          </div>
+        </div>
+        <div id="compareChart" class="chart-box"></div>
+        <div style="overflow-x:auto;">
+          <table id="compareTable"></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Collected Shift Reports</h2>
+            <div class="card-subtitle">Each shift archived individually with unified Excel/CSV export</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="filterShift" class="input" style="width:auto;" onchange="renderArchive()">
+              <option value="ALL">All Shifts</option>
+              <option value="A">Shift A</option>
+              <option value="B">Shift B</option>
+              <option value="C">Shift C</option>
+              <option value="D">Shift D</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="exportAllCSV()">
+              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export CSV (Excel)
+            </button>
+            <button class="btn btn-sm" onclick="exportBackupJSON()">Backup JSON</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
+              Restore JSON
+              <input type="file" accept=".json" style="display:none" onchange="importBackupJSON(event)" />
+            </label>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date / Time</th>
+                <th>Shift</th>
+                <th>Shift In-Charge</th>
+                <th>Completed</th>
+                <th>Alerts / Faults</th>
+                <th>Remarks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="archiveTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SETUP & RANGES ==================== -->
+    <section id="view-config" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Team, Equipment &amp; Ref / Range Setup</h2>
+            <div class="card-subtitle">Manage Shift In-Charge names, edit Ref / Min / Max thresholds, or customize items</div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="restoreDefaultConfig()">Reset Default 6-Page List</button>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <span class="field-label">Shift In-Charge List (comma-separated)</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="configEngineersInput" class="input" style="flex:1; min-width:250px;" />
+            <button class="btn btn-primary" onclick="saveEngineers()">Save Team</button>
+          </div>
+        </div>
+
+        <div class="group-header">Add New Parameter to Any Page</div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:16px;">
+          <select id="newSecId" class="input"></select>
+          <input type="text" id="newGroup" class="input" placeholder="Subsystem (e.g. HPA-A)" />
+          <input type="text" id="newLabel" class="input" placeholder="Parameter Name" />
+          <select id="newType" class="input">
+            <option value="number">Numeric Reading</option>
+            <option value="toggle">Two-Option Toggle</option>
+          </select>
+          <input type="text" id="newMeta" class="input" placeholder="Unit or Opts (W or NML/ALM)" />
+          <button class="btn btn-ok" onclick="addCustomField()">+ Add Field</button>
+        </div>
+
+        <div class="group-header">Edit Ref / Range (Min–Max) &amp; Active Items</div>
+        <div id="configItemsList"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FLOATING STEP-BY-STEP FOCUS WINDOW ==================== -->
+  <div class="float-backdrop" id="guidedBackdrop">
+    <div class="float-card" id="guidedCard">
+      <div class="float-progress-bar"><div class="float-progress-fill" id="guidedProgFill"></div></div>
+      <div class="float-inner">
+        <div class="float-top">
+          <div class="float-crumb" id="guidedCrumb"></div>
+          <button type="button" class="float-close" onclick="closeGuided()" aria-label="Close">
+            <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <h2 class="float-title" id="guidedTitle"></h2>
+        <div class="float-chips" id="guidedChips"></div>
+
+        <div class="float-toggles hidden" id="guidedToggles"></div>
+
+        <form onsubmit="event.preventDefault(); guidedNext();" id="guidedNumForm" class="float-input-box hidden">
+          <input type="text" inputmode="decimal" enterkeyhint="next" id="guidedNumInput"
+            class="float-num-input"
+            oninput="guidedNumberInput(this.value)"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); guidedNext(); }" />
+          <span class="float-unit" id="guidedUnit"></span>
+          <span id="guidedChip"></span>
+        </form>
+
+        <div class="auto-bar-wrap">
+          <button type="button" class="auto-toggle on" id="autoNextBtn" onclick="toggleAutoNext()"></button>
+          <span id="autoTimerStatus"></span>
+        </div>
+
+        <div class="float-footer">
+          <button type="button" class="btn" id="guidedPrevBtn" onclick="guidedPrev()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Back
+          </button>
+          <button type="button" class="btn btn-primary" id="guidedNextBtn" onclick="guidedNext()"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SINGLE-SHIFT PDF REPORT MODAL ==================== -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border-soft);">
+        <strong>Single-Shift Report Preview</strong>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary btn-sm" onclick="window.print()">Print / Save as PDF</button>
+          <button class="btn btn-sm" onclick="closeModal()">Close</button>
+        </div>
+      </div>
+      <div id="reportContent"></div>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div class="toast-host" id="toastHost"></div>
+
+  <script>
+    // ==================== FULL 6-PAGE TEMPLATE ====================
+    const DEFAULT_TEMPLATE = {
+      engineers: ["Ahmed", "Osama", "Ali", "Joel", "Mirza Omran", "Azhar", "Najeeb"],
+      shifts: ["A", "B", "C", "D"],
+      sections: [
+        {
+          id: "p1_badr_hpa_uc",
+          title: "P1 · BADR-8 HPA & U/C",
+          desc: "Page 1/6 — BADR-8 High Power Amplifiers & Up-Converters",
+          items: [
+            { id: "b8_hpa_a_status", group: "HPA-A", label: "HPA-A Status", type: "toggle", options: ["Online", "Offline"], okOption: "Online" },
+            { id: "b8_hpa_a_ctrl", group: "HPA-A", label: "HPA-A Control", type: "toggle", options: ["CIF", "LCL"], okOption: "CIF" },
+            { id: "b8_hpa_a_pwr", group: "HPA-A", label: "Power Out", type: "number", unit: "W", ref: 66, min: null, max: null },
+            { id: "b8_hpa_a_ref", group: "HPA-A", label: "Reflected Pwr", type: "number", unit: "W", ref: 0, min: null, max: null },
+            { id: "b8_hpa_a_hlxv", group: "HPA-A", label: "Hlx V", type: "number", unit: "kV", ref: 11.36, min: null, max: null },
+            { id: "b8_hpa_a_hlxi", group: "HPA-A", label: "Hlx I", type: "number", unit: "mA", ref: 0.8, min: null, max: null },
+            { id: "b8_hpa_a_attn", group: "HPA-A", label: "HPA Attenuation", type: "number", unit: "dB", ref: 19.2, min: null, max: null },
+
+            { id: "b8_hpa_b_status", group: "HPA-B", label: "HPA-B Status", type: "toggle", options: ["Online", "Offline"], okOption: "Online" },
+            { id: "b8_hpa_b_ctrl", group: "HPA-B", label: "HPA-B Control", type: "toggle", options: ["CIF", "LCL"], okOption: "CIF" },
+            { id: "b8_hpa_b_pwr", group: "HPA-B", label: "Power Out", type: "number", unit: "W", ref: 60, min: null, max: null },
+            { id: "b8_hpa_b_ref", group: "HPA-B", label: "Reflected Pwr", type: "number", unit: "W", ref: 0, min: null, max: null },
+            { id: "b8_hpa_b_attn", group: "HPA-B", label: "HPA Attenuation", type: "number", unit: "dB", ref: 17, min: null, max: null },
+            { id: "b8_hpa_b_hlxv", group: "HPA-B", label: "Hlx V", type: "number", unit: "kV", ref: 11.32, min: null, max: null },
+            { id: "b8_hpa_b_hlxi", group: "HPA-B", label: "Hlx I", type: "number", unit: "mA", ref: 1.6, min: null, max: null },
+            { id: "b8_hpa_co", group: "HPA Switch", label: "HPA- C/O SW", type: "toggle", options: ["Auto", "MNL"], okOption: "Auto" },
+
+            { id: "b8_uca_status", group: "U/C-A (B/U)", label: "U/C-A Status (B/U)", type: "toggle", options: ["Online", "Offline"], neutral: true },
+            { id: "b8_uca_ctrl", group: "U/C-A (B/U)", label: "U/C-A Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "b8_uca_freq", group: "U/C-A (B/U)", label: "O/P Freq", type: "number", unit: "GHz", ref: 17.76862, min: null, max: null, fixed: true },
+            { id: "b8_uca_gain", group: "U/C-A (B/U)", label: "U/C Gain", type: "number", unit: "dB", ref: 7, min: null, max: null },
+            { id: "b8_uca_temp", group: "U/C-A (B/U)", label: "U/C Temperature", type: "number", unit: "°C", ref: 25, min: null, max: null },
+
+            { id: "b8_ucb_status", group: "U/C-B (Primary)", label: "U/C-B Status (Primary)", type: "toggle", options: ["Online", "Offline"], okOption: "Online" },
+            { id: "b8_ucb_ctrl", group: "U/C-B (Primary)", label: "U/C-B Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "b8_ucb_freq", group: "U/C-B (Primary)", label: "O/P Freq", type: "number", unit: "GHz", ref: 17.76862, min: null, max: null, fixed: true },
+            { id: "b8_ucb_gain", group: "U/C-B (Primary)", label: "U/C Gain", type: "number", unit: "dB", ref: 7, min: null, max: null },
+            { id: "b8_ucb_temp", group: "U/C-B (Primary)", label: "U/C Temperature", type: "number", unit: "°C", ref: 25, min: null, max: null }
+          ]
+        },
+        {
+          id: "p2_badr_lna_bdc",
+          title: "P2 · BADR-8 LNA, BDC & ACU",
+          desc: "Page 2/6 — BADR-8 LNA, BDC, Dehydrator, ACU & Tracking Rx",
+          items: [
+            { id: "b8_lna1", group: "LNA Subsystem", label: "LNA 1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_lna2", group: "LNA Subsystem", label: "LNA 2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_lna3", group: "LNA Subsystem", label: "LNA 3 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_lna_sw", group: "LNA Subsystem", label: "LNA C/O SW", type: "toggle", options: ["Auto", "MNL"], okOption: "Auto" },
+            { id: "b8_lna_ctrl", group: "LNA Subsystem", label: "LNA C/O Control", type: "toggle", options: ["Rem", "LCL"], okOption: "Rem" },
+
+            { id: "b8_bdc_lb1", group: "BDC Low Band", label: "BDC 1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_bdc_lb2", group: "BDC Low Band", label: "BDC 2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_bdc_lb3", group: "BDC Low Band", label: "BDC 3 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_bdc_lb_ctrl", group: "BDC Low Band", label: "Redundant Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "b8_bdc_lb_sw", group: "BDC Low Band", label: "BDC C/O SW", type: "toggle", options: ["Auto", "Man"], okOption: "Auto" },
+
+            { id: "b8_bdc_hb1", group: "BDC High Band", label: "BDC 1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_bdc_hb2", group: "BDC High Band", label: "BDC 2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_bdc_hb3", group: "BDC High Band", label: "BDC 3 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "b8_bdc_hb_ctrl", group: "BDC High Band", label: "Redundant Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "b8_bdc_hb_sw", group: "BDC High Band", label: "BDC C/O SW", type: "toggle", options: ["Auto", "Man"], okOption: "Auto" },
+
+            { id: "b8_deh_press", group: "Dehydrator", label: "Dehyd Press", type: "number", unit: "mBar", ref: 20, min: null, max: null },
+            { id: "b8_deh_temp", group: "Dehydrator", label: "Dehydrator Temp", type: "number", unit: "°C", ref: 28, min: null, max: null },
+
+            { id: "b8_acu_status", group: "ACU", label: "ACU Status", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "b8_acu_mode", group: "ACU", label: "ACU Tracking Mode", type: "toggle", options: ["OPT", "Manual"], okOption: "OPT" },
+
+            { id: "b8_trk_freq", group: "Tracking Receiver Unit", label: "Beacon Frequency", type: "number", unit: "MHz", ref: 1744.5, min: null, max: null, fixed: true },
+            { id: "b8_trk_lvl", group: "Tracking Receiver Unit", label: "Beacon Level", type: "number", unit: "dB", ref: -60, min: null, max: null }
+          ]
+        },
+        {
+          id: "p3_e7wa_hpa_uc",
+          title: "P3 · E7WA HPA & U/C",
+          desc: "Page 3/6 — E7WA High Power Amplifiers & Up-Converters",
+          items: [
+            { id: "e7_hpa_a_status", group: "HPA-A", label: "HPA-A Status", type: "toggle", options: ["Online", "Offline"], okOption: "Online" },
+            { id: "e7_hpa_a_ctrl", group: "HPA-A", label: "HPA-A Control", type: "toggle", options: ["CIF", "LCL"], okOption: "CIF" },
+            { id: "e7_hpa_a_pwr", group: "HPA-A", label: "Power Out", type: "number", unit: "W", ref: 70, min: null, max: null },
+            { id: "e7_hpa_a_ref", group: "HPA-A", label: "Reflected Pwr", type: "number", unit: "W", ref: 0, min: null, max: null },
+            { id: "e7_hpa_a_hlxv", group: "HPA-A", label: "Hlx V", type: "number", unit: "kV", ref: 11.15, min: null, max: null },
+            { id: "e7_hpa_a_hlxi", group: "HPA-A", label: "Hlx I", type: "number", unit: "mA", ref: 1.9, min: null, max: null },
+            { id: "e7_hpa_a_attn", group: "HPA-A", label: "HPA Attenuation", type: "number", unit: "dB", ref: null, min: null, max: null },
+
+            { id: "e7_hpa_b_status", group: "HPA-B", label: "HPA-B Status", type: "toggle", options: ["Online", "Offline"], okOption: "Online" },
+            { id: "e7_hpa_b_ctrl", group: "HPA-B", label: "HPA-B Control", type: "toggle", options: ["CIF", "LCL"], okOption: "CIF" },
+            { id: "e7_hpa_b_pwr", group: "HPA-B", label: "Power Out", type: "number", unit: "W", ref: 70, min: null, max: null },
+            { id: "e7_hpa_b_ref", group: "HPA-B", label: "Reflected Pwr", type: "number", unit: "W", ref: 0, min: null, max: null },
+            { id: "e7_hpa_b_attn", group: "HPA-B", label: "HPA Attenuation", type: "number", unit: "dB", ref: 17.2, min: null, max: null },
+            { id: "e7_hpa_b_hlxv", group: "HPA-B", label: "Hlx V", type: "number", unit: "kV", ref: 11.02, min: null, max: null },
+            { id: "e7_hpa_b_hlxi", group: "HPA-B", label: "Hlx I", type: "number", unit: "mA", ref: 1.4, min: null, max: null },
+            { id: "e7_hpa_co", group: "HPA Switch", label: "HPA- C/O SW", type: "toggle", options: ["Auto", "MNL"], okOption: "Auto" },
+
+            { id: "e7_uca_status", group: "U/C-A (B/U)", label: "U/C-A Status (B/U)", type: "toggle", options: ["Online", "Offline"], neutral: true },
+            { id: "e7_uca_ctrl", group: "U/C-A (B/U)", label: "U/C-A Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "e7_uca_freq", group: "U/C-A (B/U)", label: "O/P Freq", type: "number", unit: "GHz", ref: 18.23426, min: null, max: null, fixed: true },
+            { id: "e7_uca_gain", group: "U/C-A (B/U)", label: "U/C Gain", type: "number", unit: "dB", ref: 12, min: null, max: null },
+            { id: "e7_uca_temp", group: "U/C-A (B/U)", label: "U/C Temperature", type: "number", unit: "°C", ref: 25, min: null, max: null },
+
+            { id: "e7_ucb_status", group: "U/C-B (Primary)", label: "U/C-B Status (Primary)", type: "toggle", options: ["Online", "Offline"], okOption: "Online" },
+            { id: "e7_ucb_ctrl", group: "U/C-B (Primary)", label: "U/C-B Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "e7_ucb_freq", group: "U/C-B (Primary)", label: "O/P Freq", type: "number", unit: "GHz", ref: 18.123426, min: null, max: null, fixed: true },
+            { id: "e7_ucb_gain", group: "U/C-B (Primary)", label: "U/C Gain", type: "number", unit: "dB", ref: 12, min: null, max: null },
+            { id: "e7_ucb_temp", group: "U/C-B (Primary)", label: "U/C Temperature", type: "number", unit: "°C", ref: 25, min: null, max: null }
+          ]
+        },
+        {
+          id: "p4_e7wa_lna_bdc",
+          title: "P4 · E7WA LNA, BDC & ACU",
+          desc: "Page 4/6 — E7WA LNA, BDC, Dehydrator, ACU & Tracking Rx",
+          items: [
+            { id: "e7_lna1", group: "LNA Subsystem", label: "LNA 1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_lna2", group: "LNA Subsystem", label: "LNA 2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_lna3", group: "LNA Subsystem", label: "LNA 3 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_lna_sw", group: "LNA Subsystem", label: "LNA C/O SW", type: "toggle", options: ["Auto", "MNL"], okOption: "Auto" },
+            { id: "e7_lna_ctrl", group: "LNA Subsystem", label: "LNA C/O Control", type: "toggle", options: ["Rem", "LCL"], okOption: "Rem" },
+
+            { id: "e7_bdc_lb1", group: "BDC Low Band", label: "BDC 1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_bdc_lb2", group: "BDC Low Band", label: "BDC 2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_bdc_lb3", group: "BDC Low Band", label: "BDC 3 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_bdc_lb_ctrl", group: "BDC Low Band", label: "Redundant Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "e7_bdc_lb_sw", group: "BDC Low Band", label: "BDC C/O SW", type: "toggle", options: ["Auto", "Man"], okOption: "Auto" },
+
+            { id: "e7_bdc_hb1", group: "BDC High Band", label: "BDC 1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_bdc_hb2", group: "BDC High Band", label: "BDC 2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_bdc_hb3", group: "BDC High Band", label: "BDC 3 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "e7_bdc_hb_ctrl", group: "BDC High Band", label: "Redundant Control", type: "toggle", options: ["REM", "LCL"], okOption: "REM" },
+            { id: "e7_bdc_hb_sw", group: "BDC High Band", label: "BDC C/O SW", type: "toggle", options: ["Auto", "Man"], okOption: "Auto" },
+
+            { id: "e7_deh_press", group: "Dehydrator", label: "Dehyd Press", type: "number", unit: "mBar", ref: 21, min: null, max: null },
+            { id: "e7_deh_temp", group: "Dehydrator", label: "Dehydrator Temp", type: "number", unit: "°C", ref: 28, min: null, max: null },
+
+            { id: "e7_acu_status", group: "ACU", label: "ACU Status", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "e7_acu_mode", group: "ACU", label: "ACU Tracking Mode", type: "toggle", options: ["OPT", "Manual"], okOption: "OPT" },
+
+            { id: "e7_trk_freq", group: "Tracking Receiver Unit", label: "Beacon Frequency", type: "number", unit: "MHz", ref: 11199.5, min: null, max: null, fixed: true },
+            { id: "e7_trk_lvl", group: "Tracking Receiver Unit", label: "Beacon Level", type: "number", unit: "dB", ref: -62, min: null, max: null }
+          ]
+        },
+        {
+          id: "p5_auxiliary",
+          title: "P5 · NMX & A/V Mon (Badr 8)",
+          desc: "Page 5/6 — Harmonic NMX (Encoders, MUX, MOD) & Studio/Badr 8 A/V Mon",
+          items: [
+            { id: "nmx_enc1_m", group: "Encoders Subsystem", label: "MAIN ENCODER 1", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "nmx_enc1_b", group: "Encoders Subsystem", label: "BACKUP ENCODER 1", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "nmx_enc2_m", group: "Encoders Subsystem", label: "MAIN ENCODER 2", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "nmx_enc2_b", group: "Encoders Subsystem", label: "BACKUP ENCODER 2", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "nmx_enc3_m", group: "Encoders Subsystem", label: "MAIN ENCODER 3", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+            { id: "nmx_enc3_b", group: "Encoders Subsystem", label: "BACKUP ENCODER 3", type: "toggle", options: ["NML", "ALM"], okOption: "NML" },
+
+            { id: "nmx_mux1", group: "MUX Subsystem", label: "MUX-1 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "nmx_mux2", group: "MUX Subsystem", label: "MUX-2 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+
+            { id: "mod_b8_1", group: "MOD Badr 8 Subsystem", label: "MOD-1 Badr 8 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "mod_b8_2", group: "MOD Badr 8 Subsystem", label: "MOD-2 Badr 8 Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "mod_b8_mode", group: "MOD Badr 8 Subsystem", label: "MOD Switch Mode", type: "toggle", options: ["Automatic", "Manual"], okOption: "Automatic" },
+            { id: "mod_b8_stat", group: "MOD Badr 8 Subsystem", label: "MOD Switch Status", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+
+            { id: "mod_e7_1", group: "MOD E7WA Subsystem", label: "MOD-1 E7WA Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "mod_e7_2", group: "MOD E7WA Subsystem", label: "MOD-2 E7WA Status", type: "toggle", options: ["O/L", "S/B"], neutral: true },
+            { id: "mod_e7_mode", group: "MOD E7WA Subsystem", label: "MOD Switch Mode", type: "toggle", options: ["Automatic", "Manual"], okOption: "Automatic" },
+            { id: "mod_e7_stat", group: "MOD E7WA Subsystem", label: "MOD Switch Status", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+
+            { id: "av_stu_qtv", group: "Studio Programs", label: "QTV1 - QTV2 - QTV Quran", type: "toggle", options: ["NML", "Loss"], okOption: "NML" },
+            { id: "av_stu_qbc", group: "Studio Programs", label: "QBC HD - QBC 4K", type: "toggle", options: ["NML", "Loss"], okOption: "NML" },
+
+            { id: "av_b8_qtv", group: "Badr 8 Programs Loopback", label: "QTV1 - QTV2 - QTV Quran", type: "toggle", options: ["NML", "Loss"], okOption: "NML" },
+            { id: "av_b8_qbc", group: "Badr 8 Programs Loopback", label: "QBC HD - QBC 4K", type: "toggle", options: ["NML", "Loss"], okOption: "NML" }
+          ]
+        },
+        {
+          id: "p6_programs_final",
+          title: "P6 · Programs, Antennas & Aux",
+          desc: "Page 6/6 — Loopbacks, Radio, Fiber, Antennas, EPG & Facility",
+          items: [
+            { id: "p6_e7_qtv", group: "E7WA Programs Loopback", label: "QTV1 - QTV2 - QTV Quran", type: "toggle", options: ["NML", "Loss"], okOption: "NML" },
+            { id: "p6_e7_qbc", group: "E7WA Programs Loopback", label: "QBC HD - QBC 4K", type: "toggle", options: ["NML", "Loss"], okOption: "NML" },
+
+            { id: "p6_es_qtv", group: "Eshailsat Loopback & Radio", label: "Eshailsat: QTV1 - QTV2 - QTV Quran", type: "toggle", options: ["OK", "Loss"], okOption: "OK" },
+            { id: "p6_es_qbc", group: "Eshailsat Loopback & Radio", label: "Eshailsat: QBC HD - QBC 4K", type: "toggle", options: ["OK", "Loss"], okOption: "OK" },
+            { id: "p6_asia", group: "Eshailsat Loopback & Radio", label: "Asia-Hotbird-Galaxy loopback", type: "toggle", options: ["OK", "Loss"], okOption: "OK" },
+            { id: "p6_qmc", group: "Eshailsat Loopback & Radio", label: "QMC Radio Services", type: "toggle", options: ["OK", "Loss"], okOption: "OK" },
+            { id: "p6_sout", group: "Eshailsat Loopback & Radio", label: "Sout Alkhaleej Radio Services", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+
+            { id: "p6_fib_stu", group: "Fiber & Antennas", label: "Studio Fiber old & new", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+            { id: "p6_fib_lband", group: "Fiber & Antennas", label: "L-Band Fiber", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+            { id: "p6_ant_b8", group: "Fiber & Antennas", label: "Badr 8 7.3 m Antenna", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+            { id: "p6_ant_e7", group: "Fiber & Antennas", label: "E7WA 7.3 m Antenna", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+            { id: "p6_ant_48", group: "Fiber & Antennas", label: "4.8 m Motorized 1 & 2", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+            { id: "p6_ant_37", group: "Fiber & Antennas", label: "3.7 m Antennas 1,2,&3", type: "toggle", options: ["OK", "Fault"], okOption: "OK" },
+
+            { id: "p6_epg_b8", group: "EPG", label: "EPG · Badr 8", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+            { id: "p6_epg_e7", group: "EPG", label: "EPG · E7WA", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+            { id: "p6_epg_es", group: "EPG", label: "EPG · EshailSat", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+
+            { id: "p6_store", group: "Facility & Systems", label: "Store Condition", type: "toggle", options: ["NML", "ABNML"], okOption: "NML" },
+            { id: "p6_menos", group: "Facility & Systems", label: "MENOS System", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+            { id: "p6_mv", group: "Facility & Systems", label: "Multiviewers 1,2, 3", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+            { id: "p6_fire", group: "Facility & Systems", label: "Fire alarm system", type: "toggle", options: ["NML", "Fault"], okOption: "NML" },
+            { id: "p6_ac", group: "Facility & Systems", label: "A/C Units Status", type: "toggle", options: ["NML", "Fault"], okOption: "NML" }
+          ]
+        }
+      ]
+    };
+
+    function createDemoRecords() {
+      const now = new Date();
+      const fmt = (h) => new Date(now.getTime() - h * 3600000).toISOString().slice(0, 16);
+      const baseNominal = {};
+      DEFAULT_TEMPLATE.sections.forEach(s => {
+        s.items.forEach(it => {
+          if (it.type === "toggle") baseNominal[it.id] = it.okOption || it.options[0];
+          else if (it.ref !== null && it.ref !== undefined) baseNominal[it.id] = String(it.ref);
+        });
+      });
+      const rec2Vals = { ...baseNominal, b8_hpa_a_pwr: "65.4", b8_trk_lvl: "-60.5", e7_hpa_a_pwr: "69.5", e7_trk_lvl: "-62.4", b8_deh_press: "19.5" };
+      const rec3Vals = { ...baseNominal, b8_hpa_a_pwr: "66.3", b8_trk_lvl: "-59.8", e7_hpa_a_pwr: "70.4", e7_trk_lvl: "-61.8", b8_deh_press: "20.2" };
+
+      return [
+        { id: "demo-1", isDemo: true, shift: "A", engineer: "Ahmed", dateTime: fmt(24), remarks: "Sample shift A — nominal readings.", signature: "", values: baseNominal },
+        { id: "demo-2", isDemo: true, shift: "B", engineer: "Osama", dateTime: fmt(16), remarks: "Sample shift B — minor power & beacon variation.", signature: "", values: rec2Vals },
+        { id: "demo-3", isDemo: true, shift: "C", engineer: "Ali", dateTime: fmt(8), remarks: "Sample shift C — all systems normal.", signature: "", values: rec3Vals }
+      ];
+    }
+
+    // ==================== STATE & AUTO-SAVE DRAFT ====================
+    const STORAGE_KEYS = {
+      template: "gs_full_template_v3",
+      records: "gs_full_records_v3",
+      draft: "gs_full_draft_v3",
+      theme: "gs_sample_theme_v2"
+    };
+
+    function safeLoad(key, fallback) {
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+    }
+    function safeSave(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    let template = safeLoad(STORAGE_KEYS.template, null) || structuredClone(DEFAULT_TEMPLATE);
+    if (Array.isArray(template.engineers) && template.engineers.length === 3 &&
+        template.engineers.join(",") === "Ahmed,Osama,Ali") {
+      template.engineers = [...DEFAULT_TEMPLATE.engineers];
+      safeSave(STORAGE_KEYS.template, template);
+    }
+
+    let records = safeLoad(STORAGE_KEYS.records, null);
+    if (!records) {
+      records = createDemoRecords();
+      safeSave(STORAGE_KEYS.records, records);
+    }
+
+    function getLocalDateTimeNow() {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+
+    function freshDraft() {
+      return {
+        shift: "",
+        engineer: "",
+        dateTime: getLocalDateTimeNow(),
+        dateTimeManual: false,
+        values: {},
+        remarks: "",
+        signature: ""
+      };
+    }
+
+    let currentForm = safeLoad(STORAGE_KEYS.draft, null) || freshDraft();
+    if (!currentForm.values) currentForm.values = {};
+
+    function persistDraft() { safeSave(STORAGE_KEYS.draft, currentForm); }
+
+    let activeSectionId = template.sections[0].id;
+    let guidedIndex = 0;
+    let autoNextEnabled = true;
+
+    // ==================== TOAST FEEDBACK (ui-ux-pro-max) ====================
+    function showToast(msg) {
+      const host = document.getElementById("toastHost");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.innerHTML = `<svg class="svg-icon" style="width:16px;height:16px;color:var(--ok);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span>${escapeHtml(msg)}</span>`;
+      host.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 260); }, 2600);
+    }
+
+    // ==================== THEME SWITCHER (Clean SVG Icons) ====================
+    function applyThemeUI() {
+      const isDark = document.body.classList.contains("dark");
+      const btn = document.getElementById("themeToggleBtn");
+      btn.innerHTML = isDark
+        ? `<svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg> Light`
+        : `<svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Dark`;
+    }
+    if (safeLoad(STORAGE_KEYS.theme, "light") === "dark") document.body.classList.add("dark");
+    applyThemeUI();
+
+    function toggleDarkMode() {
+      document.body.classList.toggle("dark");
+      safeSave(STORAGE_KEYS.theme, document.body.classList.contains("dark") ? "dark" : "light");
+      applyThemeUI();
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      ["entry", "hub", "config"].forEach(t => document.getElementById("view-" + t).classList.toggle("hidden", t !== tab));
+      if (tab === "hub") renderHub();
+      if (tab === "config") renderConfig();
+    }
+
+    // ==================== HELPERS ====================
+    function getFlatSteps() {
+      const list = [];
+      template.sections.forEach(sec => sec.items.forEach(item => list.push({ sec, item })));
+      return list;
+    }
+    function getAllItems() {
+      return template.sections.flatMap(s => s.items.map(it => ({ ...it, _secTitle: s.title })));
+    }
+    function hasRange(item) {
+      return item.min !== null && item.min !== undefined && item.min !== "" &&
+             item.max !== null && item.max !== undefined && item.max !== "";
+    }
+    function evaluateItem(item, val) {
+      if (val === undefined || val === null || val === "") return { state: "empty", text: "" };
+      if (item.type === "toggle") {
+        if (item.neutral) return { state: "ok", text: val };
+        if (val === item.okOption) return { state: "ok", text: "Normal" };
+        return { state: "bad", text: "Alert" };
+      }
+      if (item.type === "number") {
+        const num = parseFloat(val);
+        if (Number.isNaN(num)) return { state: "bad", text: "Invalid" };
+        if (hasRange(item)) {
+          const mn = parseFloat(item.min), mx = parseFloat(item.max);
+          if (num < mn || num > mx) return { state: "bad", text: "Out of Range" };
+          const span = mx - mn;
+          if (span > 0 && (num <= mn + span * 0.08 || num >= mx - span * 0.08)) return { state: "warn", text: "Near Limit" };
+          return { state: "ok", text: "In Range" };
+        }
+        return { state: "ok", text: "Recorded" };
+      }
+      return { state: "ok", text: "" };
+    }
+    function getLastRecord() {
+      if (!records.length) return null;
+      return [...records].sort((a, b) => b.dateTime.localeCompare(a.dateTime))[0];
+    }
+
+    // ==================== ENTRY VIEW ====================
+    function renderMetaControls() { if (activeSectionId === "signoff") renderActiveSection(); }
+    function selectShift(s) { currentForm.shift = s; persistDraft(); renderActiveSection(); }
+    function selectEngineer(e) { currentForm.engineer = e; persistDraft(); renderActiveSection(); }
+
+    function renderSidebar() {
+      const allItems = getAllItems();
+      const doneAll = allItems.filter(i => currentForm.values[i.id] !== undefined && currentForm.values[i.id] !== "").length;
+      const pct = allItems.length ? Math.round((doneAll / allItems.length) * 100) : 0;
+
+      const circ = 2 * Math.PI * 21; // 131.95
+      document.getElementById("progressRingFg").style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
+      document.getElementById("progressPct").textContent = `${pct}%`;
+      document.getElementById("progressText").textContent = `${doneAll} / ${allItems.length} completed`;
+
+      const nav = document.getElementById("sectionNav");
+      const secButtons = template.sections.map(sec => {
+        const total = sec.items.length;
+        const filled = sec.items.filter(i => currentForm.values[i.id] !== undefined && currentForm.values[i.id] !== "").length;
+        const alerts = sec.items.filter(i => evaluateItem(i, currentForm.values[i.id]).state === "bad").length;
+        let badgeCls = "badge";
+        if (alerts > 0) badgeCls += " alert";
+        else if (filled === total && total > 0) badgeCls += " done";
+        return `
+          <button class="sec-btn ${activeSectionId === sec.id ? "active" : ""}" onclick="goSection('${sec.id}')">
+            <span>${escapeHtml(sec.title)}</span>
+            <span class="${badgeCls}">${alerts > 0 ? alerts + " Alert" : filled + "/" + total}</span>
+          </button>
+        `;
+      }).join("");
+
+      const signReady = Boolean(currentForm.shift && currentForm.engineer && currentForm.signature);
+      const signBtn = `
+        <button class="sec-btn ${activeSectionId === "signoff" ? "active" : ""}" onclick="goSection('signoff')">
+          <span>Sign-Off &amp; Save</span>
+          <span class="badge ${signReady ? "done" : ""}">${signReady ? "Ready" : "Pending"}</span>
+        </button>
+      `;
+      nav.innerHTML = secButtons + signBtn;
+    }
+
+    function goSection(id) {
+      activeSectionId = id;
+      renderSidebar();
+      renderActiveSection();
+    }
+
+    function renderActiveSection() {
+      const card = document.getElementById("activeSectionCard");
+      if (activeSectionId === "signoff") { renderSignOffCard(card); return; }
+
+      const secIdx = template.sections.findIndex(s => s.id === activeSectionId);
+      const sec = template.sections[secIdx] || template.sections[0];
+      const lastRec = getLastRecord();
+      const flatSteps = getFlatSteps();
+      const firstFlatIdx = flatSteps.findIndex(s => s.sec.id === sec.id);
+
+      const groups = [];
+      const groupMap = {};
+      sec.items.forEach(item => {
+        const g = item.group || "General";
+        if (!groupMap[g]) { groupMap[g] = []; groups.push(g); }
+        groupMap[g].push(item);
+      });
+
+      let html = `
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">${escapeHtml(sec.title)}</h2>
+            <div class="card-subtitle">${escapeHtml(sec.desc || "")}</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openGuidedAt(${firstFlatIdx >= 0 ? firstFlatIdx : 0})">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none"/></svg>
+            Guided Mode Here
+          </button>
+        </div>
+        <div class="device-grid">
+      `;
+
+      groups.forEach(gName => {
+        const gItems = groupMap[gName];
+        const gAlerts = gItems.some(it => evaluateItem(it, currentForm.values[it.id]).state === "bad");
+        const gFilled = gItems.filter(it => currentForm.values[it.id] !== undefined && currentForm.values[it.id] !== "").length;
+        const dotCls = gAlerts ? "dot-ind bad" : (gFilled === gItems.length ? "dot-ind ok" : "dot-ind");
+
+        html += `<div class="device-card"><div class="device-card-head"><span class="device-card-title"><span class="${dotCls}"></span>${escapeHtml(gName)}</span><span class="badge">${gFilled}/${gItems.length}</span></div>`;
+        gItems.forEach(item => {
+          const val = currentForm.values[item.id] ?? "";
+          const evalRes = evaluateItem(item, val);
+          const rowStateClass = evalRes.state === "ok" ? "state-ok" : evalRes.state === "warn" ? "state-warn" : evalRes.state === "bad" ? "state-bad" : "";
+          const prevVal = lastRec && lastRec.values[item.id] !== undefined ? lastRec.values[item.id] : "—";
+          const flatIdx = flatSteps.findIndex(s => s.item.id === item.id);
+
+          const refDisp = (item.ref !== null && item.ref !== undefined && item.ref !== "") ? `${item.ref} ${item.unit || ""}` : "—";
+          const refHtml = item.type === "number" ? `Ref: ${refDisp} · Prev: ${prevVal}` : `Prev: ${prevVal}`;
+
+          let controlHtml = "";
+          if (item.type === "toggle") {
+            controlHtml = `<div class="toggle-pair">` + item.options.map(opt => {
+              let selClass = "";
+              if (val === opt) selClass = item.neutral ? "sel-neutral" : (opt === item.okOption ? "sel-ok" : "sel-bad");
+              return `<button type="button" class="opt-btn ${selClass}" onclick="event.stopPropagation(); setToggle('${item.id}', '${escapeHtml(opt)}')">${escapeHtml(opt)}</button>`;
+            }).join("") + `</div>`;
+          } else {
+            controlHtml = `
+              <div class="num-inline" onclick="event.stopPropagation()">
+                <input type="text" inputmode="decimal" class="num-input-sm" value="${escapeHtml(String(val))}"
+                  placeholder="${item.ref ?? ""}" oninput="setNumber('${item.id}', this.value)" />
+                <span class="num-tabular" style="font-size:12px; font-weight:700; color:var(--text-soft); min-width:34px;">${escapeHtml(item.unit || "")}</span>
+              </div>
+            `;
+          }
+
+          html += `
+            <div class="item-row ${rowStateClass}" id="row-${item.id}" onclick="openGuidedAt(${flatIdx})">
+              <div>
+                <div class="item-name">${escapeHtml(item.label)}</div>
+                <div class="item-ref">${refHtml}</div>
+              </div>
+              ${controlHtml}
+            </div>
+          `;
+        });
+        html += `</div>`;
+      });
+
+      const nextTarget = secIdx < template.sections.length - 1 ? template.sections[secIdx + 1].id : "signoff";
+      const prevBtn = secIdx > 0
+        ? `<button class="btn" onclick="goSection('${template.sections[secIdx - 1].id}')">Previous Page</button>`
+        : `<span></span>`;
+
+      html += `
+        </div>
+        <div class="section-footer">
+          ${prevBtn}
+          <button class="btn btn-primary" onclick="goSection('${nextTarget}')">${nextTarget === "signoff" ? "Continue to Sign-Off" : "Next Page"}</button>
+        </div>
+      `;
+
+      card.innerHTML = html;
+    }
+
+    function setToggle(id, val) {
+      currentForm.values[id] = currentForm.values[id] === val ? "" : val;
+      persistDraft();
+      renderSidebar();
+      renderActiveSection();
+    }
+
+    function setNumber(id, val) {
+      currentForm.values[id] = val.trim();
+      persistDraft();
+      renderSidebar();
+      const item = getAllItems().find(i => i.id === id);
+      const row = document.getElementById("row-" + id);
+      if (item && row) {
+        const res = evaluateItem(item, val.trim());
+        row.classList.remove("state-ok", "state-warn", "state-bad");
+        if (res.state === "ok") row.classList.add("state-ok");
+        else if (res.state === "warn") row.classList.add("state-warn");
+        else if (res.state === "bad") row.classList.add("state-bad");
+      }
+    }
+
+    // ==================== FLOATING STEP-BY-STEP WINDOW (SYNCHRONOUS IPAD FOCUS) ====================
+    function openGuidedAt(index) {
+      const steps = getFlatSteps();
+      if (!steps.length) return;
+      guidedIndex = Math.max(0, Math.min(index, steps.length - 1));
+      document.getElementById("guidedBackdrop").classList.add("open");
+      renderGuidedStep();
+    }
+
+    function closeGuided() {
+      document.getElementById("guidedBackdrop").classList.remove("open");
+      renderSidebar();
+      renderActiveSection();
+    }
+
+    function toggleAutoNext() {
+      autoNextEnabled = !autoNextEnabled;
+      renderGuidedStep();
+    }
+
+    function renderGuidedStep() {
+      const steps = getFlatSteps();
+      const { sec, item } = steps[guidedIndex];
+      if (activeSectionId !== sec.id) {
+        activeSectionId = sec.id;
+        renderSidebar();
+        renderActiveSection();
+      }
+
+      const pct = Math.round(((guidedIndex + 1) / steps.length) * 100);
+      document.getElementById("guidedProgFill").style.width = `${pct}%`;
+
+      const lastRec = getLastRecord();
+      const prevVal = lastRec && lastRec.values[item.id] !== undefined ? lastRec.values[item.id] : "—";
+      const val = currentForm.values[item.id] ?? "";
+      const evalRes = evaluateItem(item, val);
+
+      document.getElementById("guidedCrumb").innerHTML = `${escapeHtml(sec.title)} › <strong>${escapeHtml(item.group)}</strong> · Step ${guidedIndex + 1} of ${steps.length}`;
+      document.getElementById("guidedTitle").textContent = item.label;
+
+      const refStr = (item.ref !== null && item.ref !== undefined && item.ref !== "") ? `${item.ref} ${item.unit || ""}` : "Not Set";
+      const rangeStr = hasRange(item) ? `${item.min} – ${item.max}` : "Not Set (Setup)";
+      document.getElementById("guidedChips").innerHTML = item.type === "number"
+        ? `<span class="info-chip">Ref: <strong>${refStr}</strong></span>
+           <span class="info-chip">Prev Shift: <strong>${prevVal}</strong></span>
+           <span class="info-chip">Range: ${rangeStr}</span>`
+        : `<span class="info-chip">Prev Shift: <strong>${prevVal}</strong></span>
+           <span class="info-chip">${item.neutral ? "Operational Mode" : "Expected: " + item.okOption}</span>`;
+
+      const togglesEl = document.getElementById("guidedToggles");
+      const numFormEl = document.getElementById("guidedNumForm");
+      const numInp = document.getElementById("guidedNumInput");
+
+      if (item.type === "toggle") {
+        numFormEl.classList.add("hidden");
+        numInp.blur();
+        togglesEl.classList.remove("hidden");
+        togglesEl.innerHTML = item.options.map(opt => {
+          let selClass = "";
+          if (val === opt) selClass = item.neutral ? "sel-neutral" : (opt === item.okOption ? "sel-ok" : "sel-bad");
+          return `<button type="button" class="float-opt-btn ${selClass}" onclick="guidedSelectToggle('${escapeHtml(opt)}')">${escapeHtml(opt)}</button>`;
+        }).join("");
+      } else {
+        togglesEl.classList.add("hidden");
+        numFormEl.classList.remove("hidden");
+        numInp.value = String(val);
+        numInp.placeholder = (item.ref !== null && item.ref !== undefined) ? String(item.ref) : "";
+        document.getElementById("guidedUnit").textContent = item.unit || "";
+        document.getElementById("guidedChip").innerHTML = evalRes.text ? `<span class="status-chip chip-${evalRes.state}">${evalRes.text}</span>` : "";
+
+        // Synchronous focus inside tap/Enter gesture keeps iPadOS keyboard open across steps
+        numInp.focus();
+        try { numInp.setSelectionRange(numInp.value.length, numInp.value.length); } catch {}
+      }
+
+      const autoBtn = document.getElementById("autoNextBtn");
+      autoBtn.className = `auto-toggle ${autoNextEnabled ? "on" : ""}`;
+      autoBtn.innerHTML = `<svg class="svg-icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Auto-Next (Choices): ${autoNextEnabled ? "ON" : "OFF"}`;
+      document.getElementById("autoTimerStatus").textContent = item.type === "toggle"
+        ? "Tap an option to advance automatically"
+        : "Press Enter / Next on keyboard to advance";
+
+      const isLast = guidedIndex === steps.length - 1;
+      document.getElementById("guidedPrevBtn").disabled = (guidedIndex === 0);
+      document.getElementById("guidedNextBtn").innerHTML = isLast
+        ? `Finish &amp; Sign-Off <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`
+        : `Next <svg class="svg-icon" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+    }
+
+    function guidedSelectToggle(opt) {
+      const steps = getFlatSteps();
+      const { item } = steps[guidedIndex];
+      currentForm.values[item.id] = opt;
+      persistDraft();
+      renderSidebar();
+      renderActiveSection();
+      if (autoNextEnabled) guidedNext();
+      else renderGuidedStep();
+    }
+
+    function guidedNumberInput(raw) {
+      const steps = getFlatSteps();
+      const { item } = steps[guidedIndex];
+      const val = raw.trim();
+      currentForm.values[item.id] = val;
+      setNumber(item.id, val);
+      const chipBox = document.getElementById("guidedChip");
+      const evalRes = evaluateItem(item, val);
+      if (chipBox) chipBox.innerHTML = evalRes.text ? `<span class="status-chip chip-${evalRes.state}">${evalRes.text}</span>` : "";
+    }
+
+    function guidedPrev() { if (guidedIndex > 0) { guidedIndex--; renderGuidedStep(); } }
+    function guidedNext() {
+      const steps = getFlatSteps();
+      if (guidedIndex < steps.length - 1) { guidedIndex++; renderGuidedStep(); }
+      else { closeGuided(); goSection("signoff"); }
+    }
+
+    function copyFixedFromLast() {
+      const last = getLastRecord();
+      if (!last) return showToast("No previous shift record found.");
+      let count = 0;
+      getAllItems().forEach(item => {
+        if (item.fixed && last.values[item.id]) { currentForm.values[item.id] = last.values[item.id]; count++; }
+      });
+      persistDraft(); renderSidebar(); renderActiveSection();
+      showToast(`Copied ${count} fixed frequency fields.`);
+    }
+
+    function resetCurrentForm() {
+      if (!confirm("Clear all entered values in the current draft?")) return;
+      currentForm = freshDraft();
+      persistDraft(); renderMetaControls(); renderSidebar(); renderActiveSection();
+      showToast("Draft cleared.");
+    }
+
+    // ==================== SIGN-OFF & SIGNATURE ====================
+    function renderSignOffCard(card) {
+      if (!currentForm.dateTimeManual) {
+        currentForm.dateTime = getLocalDateTimeNow();
+        persistDraft();
+      }
+
+      const allItems = getAllItems();
+      const alerts = [];
+      allItems.forEach(item => {
+        const v = currentForm.values[item.id];
+        const res = evaluateItem(item, v);
+        if (res.state === "bad" || res.state === "warn") alerts.push({ item, val: v, res });
+      });
+
+      const alertsHtml = alerts.length
+        ? alerts.map(a => `<div class="item-row state-${a.res.state}" style="cursor:default;"><div><strong>${escapeHtml(a.item._secTitle)} · ${escapeHtml(a.item.group)} · ${escapeHtml(a.item.label)}</strong></div><div><strong>${escapeHtml(a.val)} ${escapeHtml(a.item.unit || "")}</strong> <span class="status-chip chip-${a.res.state}">${a.res.text}</span></div></div>`).join("")
+        : `<div style="padding:12px 14px; border-radius:12px; background:var(--ok-bg); color:var(--ok); font-weight:600;">No out-of-range readings or fault flags detected.</div>`;
+
+      const shiftPillsHtml = template.shifts.map(s =>
+        `<button type="button" class="pill ${currentForm.shift === s ? "selected" : ""}" onclick="selectShift('${s}')">Shift ${s}</button>`
+      ).join("");
+
+      const engPillsHtml = template.engineers.map(e =>
+        `<button type="button" class="pill ${currentForm.engineer === e ? "selected" : ""}" onclick="selectEngineer('${escapeHtml(e)}')">${escapeHtml(e)}</button>`
+      ).join("");
+
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Shift Review, Sign-Off &amp; Save</h2>
+            <div class="card-subtitle">Select Shift, Shift In-Charge, Date/Time, add Remarks, and sign below</div>
+          </div>
+        </div>
+
+        <div class="group-header">Detected Alerts / Faults (${alerts.length})</div>
+        ${alertsHtml}
+
+        <div class="group-header">Remarks (الملاحظات)</div>
+        <textarea id="remarksBox" class="input" rows="3" placeholder="Write overall shift notes or handover remarks..." oninput="currentForm.remarks = this.value; persistDraft();">${escapeHtml(currentForm.remarks)}</textarea>
+
+        <div class="group-header">Shift, Shift In-Charge &amp; Date/Time</div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:14px; margin-bottom:14px;">
+          <div>
+            <span class="field-label">Shift (المناوبة)</span>
+            <div class="pill-group">${shiftPillsHtml}</div>
+          </div>
+          <div>
+            <span class="field-label">Shift In-Charge (المسؤول)</span>
+            <div class="pill-group">${engPillsHtml}</div>
+          </div>
+          <div>
+            <span class="field-label">Date &amp; Time</span>
+            <input type="datetime-local" id="checkDateTime" class="input" value="${currentForm.dateTime}"
+              onchange="currentForm.dateTime = this.value; currentForm.dateTimeManual = true; persistDraft();" />
+          </div>
+        </div>
+
+        <div class="group-header">Shift In-Charge Signature (التوقيع باللمس)</div>
+        <div class="sig-box"><canvas id="sigCanvas"></canvas></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+          <button class="btn btn-sm" onclick="clearSignature()">Clear Signature</button>
+          <span style="font-size:12px; color:var(--text-soft);">Sign with finger on iPad screen</span>
+        </div>
+
+        <div class="section-footer">
+          <button class="btn" onclick="goSection('${template.sections[template.sections.length - 1].id}')">Back to Checklist</button>
+          <button class="btn btn-ok" onclick="submitShiftCheck()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            Save &amp; Archive Shift Check
+          </button>
+        </div>
+      `;
+      initSignatureCanvas();
+    }
+
+    let sigCtx = null, isDrawing = false;
+    function initSignatureCanvas() {
+      const canvas = document.getElementById("sigCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * 2;
+      canvas.height = 150 * 2;
+      sigCtx = canvas.getContext("2d");
+      sigCtx.scale(2, 2);
+      sigCtx.lineWidth = 2.5;
+      sigCtx.lineCap = "round";
+      sigCtx.strokeStyle = "#0f172a";
+
+      if (currentForm.signature) {
+        const img = new Image();
+        img.onload = () => sigCtx.drawImage(img, 0, 0, rect.width, 150);
+        img.src = currentForm.signature;
+      }
+
+      const getPos = (ev) => {
+        const r = canvas.getBoundingClientRect();
+        const t = ev.touches ? ev.touches[0] : ev;
+        return { x: t.clientX - r.left, y: t.clientY - r.top };
+      };
+      const start = (ev) => { ev.preventDefault(); isDrawing = true; const p = getPos(ev); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); };
+      const move = (ev) => { if (!isDrawing) return; ev.preventDefault(); const p = getPos(ev); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); };
+      const end = () => { if (!isDrawing) return; isDrawing = false; currentForm.signature = canvas.toDataURL("image/png"); persistDraft(); renderSidebar(); };
+
+      canvas.addEventListener("mousedown", start);
+      canvas.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", end);
+      canvas.addEventListener("touchstart", start, { passive: false });
+      canvas.addEventListener("touchmove", move, { passive: false });
+      canvas.addEventListener("touchend", end);
+    }
+
+    function clearSignature() {
+      currentForm.signature = "";
+      persistDraft();
+      renderActiveSection(); renderSidebar();
+    }
+
+    function submitShiftCheck() {
+      const filledCount = Object.values(currentForm.values).filter(v => v !== "").length;
+      if (filledCount === 0) return showToast("Enter at least one reading before saving.");
+      if (!currentForm.shift) return showToast("Select the Shift (A / B / C / D).");
+      if (!currentForm.engineer) return showToast("Select the Shift In-Charge name.");
+
+      const newRec = {
+        id: "rec-" + Date.now(),
+        shift: currentForm.shift,
+        engineer: currentForm.engineer,
+        dateTime: currentForm.dateTime || getLocalDateTimeNow(),
+        remarks: currentForm.remarks,
+        signature: currentForm.signature,
+        values: { ...currentForm.values }
+      };
+      records.push(newRec);
+      safeSave(STORAGE_KEYS.records, records);
+
+      currentForm = freshDraft();
+      persistDraft();
+      activeSectionId = template.sections[0].id;
+      renderMetaControls(); renderSidebar(); renderActiveSection();
+
+      showToast("Shift check saved & archived!");
+      switchTab("hub", document.querySelectorAll(".nav-tab")[1]);
+      openReportModal(newRec.id);
+    }
+
+    // ==================== DATA HUB & COMPARISON ====================
+    function renderHub() {
+      const total = records.length;
+      const allItems = getAllItems();
+      let totalAlerts = 0;
+      records.forEach(r => allItems.forEach(it => { if (evaluateItem(it, r.values[it.id]).state === "bad") totalAlerts++; }));
+      const latest = getLastRecord();
+
+      document.getElementById("hubStats").innerHTML = `
+        <div class="stat-card">
+          <div class="stat-icon"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+          <div><div class="stat-val">${total}</div><div class="stat-lbl">Saved Shift Reports</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+          <div><div class="stat-val">${latest ? "Shift " + latest.shift : "—"}</div><div class="stat-lbl">Latest Recorded Shift</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+          <div><div class="stat-val">${latest ? escapeHtml(latest.engineer) : "—"}</div><div class="stat-lbl">Last Shift In-Charge</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${totalAlerts > 0 ? "var(--bad-bg)" : "var(--ok-bg)"}; color:${totalAlerts > 0 ? "var(--bad)" : "var(--ok)"};">
+            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <div><div class="stat-val" style="color:${totalAlerts > 0 ? "var(--bad)" : "var(--ok)"}">${totalAlerts}</div><div class="stat-lbl">Total Logged Alerts</div></div>
+        </div>
+      `;
+
+      const sel = document.getElementById("compareParamSelect");
+      const prevSel = sel.value;
+      const numItems = allItems.filter(i => i.type === "number");
+      sel.innerHTML = numItems.map(i =>
+        `<option value="${i.id}">${escapeHtml(i._secTitle)} · ${escapeHtml(i.group)} · ${escapeHtml(i.label)} (${escapeHtml(i.unit || "")})</option>`
+      ).join("");
+      if (prevSel && numItems.some(i => i.id === prevSel)) sel.value = prevSel;
+      else if (numItems.some(i => i.id === "b8_hpa_a_pwr")) sel.value = "b8_hpa_a_pwr";
+
+      renderComparison();
+      renderArchive();
+    }
+
+    function renderComparison() {
+      const paramId = document.getElementById("compareParamSelect").value;
+      const item = getAllItems().find(i => i.id === paramId);
+      const chartBox = document.getElementById("compareChart");
+      const table = document.getElementById("compareTable");
+      if (!item) return;
+
+      const sorted = [...records].sort((a, b) => a.dateTime.localeCompare(b.dateTime));
+      const points = sorted.map(r => ({ rec: r, num: parseFloat(r.values[paramId]) })).filter(p => !Number.isNaN(p.num));
+
+      if (!points.length) {
+        chartBox.innerHTML = `<div style="padding:16px; color:var(--text-soft);">No numeric values recorded yet for this parameter.</div>`;
+        table.innerHTML = "";
+        return;
+      }
+
+      const W = Math.max(660, points.length * 100), H = 215;
+      const padL = 56, padR = 26, padT = 26, padB = 38;
+      const vals = points.map(p => p.num);
+      const hasRef = item.ref !== null && item.ref !== undefined && item.ref !== "";
+      let minV = Math.min(...vals), maxV = Math.max(...vals);
+      if (hasRef) { minV = Math.min(minV, Number(item.ref)); maxV = Math.max(maxV, Number(item.ref)); }
+      if (minV === maxV) { minV -= 1; maxV += 1; }
+      const padSpan = (maxV - minV) * 0.18;
+      minV -= padSpan; maxV += padSpan;
+
+      const xPos = (idx) => points.length === 1 ? W / 2 : padL + (idx / (points.length - 1)) * (W - padL - padR);
+      const yPos = (v) => padT + ((maxV - v) / (maxV - minV)) * (H - padT - padB);
+
+      // Horizontal subtle gridlines
+      let gridLines = "";
+      for (let g = 0; g <= 3; g++) {
+        const gy = padT + (g / 3) * (H - padT - padB);
+        gridLines += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="currentColor" stroke-opacity="0.08" stroke-width="1"/>`;
+      }
+
+      let refLine = "";
+      if (hasRef) {
+        const ry = yPos(Number(item.ref));
+        refLine = `<line x1="${padL}" y1="${ry}" x2="${W - padR}" y2="${ry}" stroke="#64748b" stroke-dasharray="5,5" stroke-width="1.5"/>
+                   <text x="6" y="${ry + 4}" font-size="11" font-weight="600" fill="#64748b">Ref ${item.ref}</text>`;
+      }
+
+      const pathD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${xPos(i).toFixed(1)} ${yPos(p.num).toFixed(1)}`).join(" ");
+      const areaD = points.length > 1
+        ? `${pathD} L ${xPos(points.length - 1).toFixed(1)} ${H - padB} L ${xPos(0).toFixed(1)} ${H - padB} Z`
+        : "";
+
+      const dots = points.map((p, i) => {
+        const cx = xPos(i), cy = yPos(p.num);
+        const st = evaluateItem(item, p.num).state;
+        const fill = st === "bad" ? "#dc2626" : st === "warn" ? "#d97706" : "var(--primary)";
+        return `
+          <circle cx="${cx}" cy="${cy}" r="5.5" fill="${fill}" stroke="var(--surface)" stroke-width="2.5" />
+          <text x="${cx}" y="${cy - 11}" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">${p.num}</text>
+          <text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#64748b">${p.rec.dateTime.slice(5, 10)} (S-${p.rec.shift})</text>
+        `;
+      }).join("");
+
+      chartBox.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;">
+          <defs>
+            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          ${gridLines}
+          ${refLine}
+          ${areaD ? `<path d="${areaD}" fill="url(#areaGrad)" />` : ""}
+          <path d="${pathD}" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          ${dots}
+        </svg>
+      `;
+
+      let tbl = `<thead><tr><th>Date / Time</th><th>Shift</th><th>Shift In-Charge</th><th>${escapeHtml(item.label)} (${escapeHtml(item.unit || "")})</th><th>Δ vs Ref (${hasRef ? item.ref : "—"})</th><th>Status</th></tr></thead><tbody>`;
+      [...points].reverse().forEach(p => {
+        const st = evaluateItem(item, p.num);
+        const delta = hasRef ? (p.num - Number(item.ref)).toFixed(2) : "—";
+        const deltaSign = hasRef && (p.num - Number(item.ref)) > 0 ? "+" : "";
+        tbl += `<tr><td>${p.rec.dateTime.replace("T", " ")}</td><td>Shift ${p.rec.shift}</td><td>${escapeHtml(p.rec.engineer)}</td><td><strong>${p.num} ${escapeHtml(item.unit || "")}</strong></td><td>${deltaSign}${delta}</td><td><span class="status-chip chip-${st.state}">${st.text}</span></td></tr>`;
+      });
+      tbl += `</tbody>`;
+      table.innerHTML = tbl;
+    }
+
+    function renderArchive() {
+      const filter = document.getElementById("filterShift").value;
+      const allItems = getAllItems();
+      const filtered = records.filter(r => filter === "ALL" || r.shift === filter).sort((a, b) => b.dateTime.localeCompare(a.dateTime));
+      const tbody = document.getElementById("archiveTableBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-soft);">No shift records found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const filled = allItems.filter(i => r.values[i.id] !== undefined && r.values[i.id] !== "").length;
+        const alerts = allItems.filter(i => evaluateItem(i, r.values[i.id]).state === "bad").length;
+        return `
+          <tr>
+            <td>${r.dateTime.replace("T", " ")} ${r.isDemo ? '<span class="badge">Sample</span>' : ''}</td>
+            <td><strong>Shift ${r.shift}</strong></td>
+            <td>${escapeHtml(r.engineer)}</td>
+            <td>${filled} / ${allItems.length}</td>
+            <td>${alerts > 0 ? `<span class="status-chip chip-bad">${alerts} Alert(s)</span>` : `<span class="status-chip chip-ok">OK</span>`}</td>
+            <td style="max-width:240px;">${escapeHtml(r.remarks || "—")}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm" onclick="openReportModal('${r.id}')">View / PDF</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteRecord('${r.id}')">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function deleteRecord(id) {
+      if (!confirm("Delete this shift record?")) return;
+      records = records.filter(r => r.id !== id);
+      safeSave(STORAGE_KEYS.records, records);
+      renderHub();
+      showToast("Record deleted.");
+    }
+
+    function openReportModal(id) {
+      const rec = records.find(r => r.id === id);
+      if (!rec) return;
+
+      let html = `
+        <div style="border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h2 style="margin:0;">Satellite Ground Station — Daily Shift Report</h2>
+            <div style="font-size:13px; color:#475569;">Standalone Single-Shift Archive Record</div>
+          </div>
+          <div style="text-align:right; font-size:13px;">
+            <div><strong>Shift:</strong> ${rec.shift} &nbsp;|&nbsp; <strong>Shift In-Charge:</strong> ${escapeHtml(rec.engineer)}</div>
+            <div><strong>Date / Time:</strong> ${rec.dateTime.replace("T", " ")}</div>
+          </div>
+        </div>
+      `;
+
+      template.sections.forEach(sec => {
+        html += `<h3 style="margin:14px 0 6px; font-size:15px; color:#0071e3;">${escapeHtml(sec.title)}</h3>`;
+        html += `<table><thead><tr><th>Subsystem</th><th>Parameter</th><th>Reading</th><th>Ref / Range</th><th>Status</th></tr></thead><tbody>`;
+        sec.items.forEach(item => {
+          const v = rec.values[item.id] ?? "—";
+          const st = evaluateItem(item, rec.values[item.id]);
+          let refStr = "—";
+          if (item.type === "number") {
+            const rPart = (item.ref !== null && item.ref !== undefined && item.ref !== "") ? `${item.ref} ${item.unit || ""}` : "—";
+            const rngPart = hasRange(item) ? ` (${item.min}..${item.max})` : "";
+            refStr = rPart + rngPart;
+          } else {
+            refStr = item.neutral ? "Mode" : (item.okOption || "—");
+          }
+          html += `<tr><td>${escapeHtml(item.group)}</td><td>${escapeHtml(item.label)}</td><td><strong>${escapeHtml(String(v))} ${v !== "—" ? escapeHtml(item.unit || "") : ""}</strong></td><td>${escapeHtml(refStr)}</td><td>${st.text || "—"}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+      });
+
+      html += `<div style="margin-top:14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;"><strong>Remarks:</strong> ${escapeHtml(rec.remarks || "None")}</div>`;
+      if (rec.signature) {
+        html += `<div style="margin-top:14px;"><strong>Shift In-Charge Signature:</strong><br/><img src="${rec.signature}" style="height:70px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; margin-top:4px;"/></div>`;
+      }
+
+      document.getElementById("reportContent").innerHTML = html;
+      document.getElementById("reportModal").classList.add("open");
+    }
+
+    function closeModal() { document.getElementById("reportModal").classList.remove("open"); }
+
+    // ==================== EXPORT / BACKUP ====================
+    function exportAllCSV() {
+      const allItems = getAllItems();
+      const headers = [
+        "DateTime", "Shift", "Shift In-Charge",
+        ...allItems.map(i => `${i._secTitle} | ${i.group} - ${i.label} (${i.unit || "Status"})`),
+        "Remarks"
+      ];
+      const rows = [headers];
+      records.forEach(r => {
+        rows.push([r.dateTime.replace("T", " "), r.shift, r.engineer, ...allItems.map(i => r.values[i.id] ?? ""), r.remarks || ""]);
+      });
+      const csvContent = "\uFEFF" + rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadFile(`GS_All_Shifts_${new Date().toISOString().slice(0,10)}.csv`, csvContent, "text/csv;charset=utf-8;");
+      showToast("CSV exported.");
+    }
+
+    function exportBackupJSON() {
+      downloadFile(`GS_Backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify({ template, records }, null, 2), "application/json");
+      showToast("JSON backup downloaded.");
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.template && Array.isArray(data.records)) {
+            template = data.template;
+            records = data.records;
+            safeSave(STORAGE_KEYS.template, template);
+            safeSave(STORAGE_KEYS.records, records);
+            renderMetaControls(); renderSidebar(); renderActiveSection(); renderHub();
+            showToast("Backup restored successfully!");
+          } else showToast("Invalid backup file format.");
+        } catch { showToast("Could not parse JSON backup file."); }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== CONFIG / REF & RANGE EDITOR ====================
+    function renderConfig() {
+      document.getElementById("configEngineersInput").value = template.engineers.join(", ");
+      const secSel = document.getElementById("newSecId");
+      secSel.innerHTML = template.sections.map(s => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join("");
+
+      document.getElementById("configItemsList").innerHTML = template.sections.map(sec => `
+        <div style="margin-bottom:18px;">
+          <div style="font-size:15px; font-weight:700; margin-bottom:8px; color:var(--primary);">${escapeHtml(sec.title)} (${sec.items.length} items)</div>
+          ${sec.items.map(it => {
+            if (it.type === "number") {
+              const rVal = (it.ref !== null && it.ref !== undefined) ? it.ref : "";
+              const mnVal = (it.min !== null && it.min !== undefined) ? it.min : "";
+              const mxVal = (it.max !== null && it.max !== undefined) ? it.max : "";
+              return `
+                <div class="cfg-row">
+                  <div><strong>${escapeHtml(it.group)}</strong> · ${escapeHtml(it.label)} <span class="badge">${escapeHtml(it.unit || "num")}</span></div>
+                  <div class="cfg-range-inputs">
+                    <label style="font-size:11px; color:var(--text-soft);">Ref
+                      <input type="text" inputmode="decimal" class="cfg-mini-inp" value="${escapeHtml(String(rVal))}" placeholder="Ref"
+                        onchange="updateNumericMeta('${sec.id}', '${it.id}', 'ref', this.value)" />
+                    </label>
+                    <label style="font-size:11px; color:var(--text-soft);">Min
+                      <input type="text" inputmode="decimal" class="cfg-mini-inp" value="${escapeHtml(String(mnVal))}" placeholder="Min"
+                        onchange="updateNumericMeta('${sec.id}', '${it.id}', 'min', this.value)" />
+                    </label>
+                    <label style="font-size:11px; color:var(--text-soft);">Max
+                      <input type="text" inputmode="decimal" class="cfg-mini-inp" value="${escapeHtml(String(mxVal))}" placeholder="Max"
+                        onchange="updateNumericMeta('${sec.id}', '${it.id}', 'max', this.value)" />
+                    </label>
+                    <button class="btn btn-sm btn-danger" onclick="removeItem('${sec.id}', '${it.id}')">Remove</button>
+                  </div>
+                </div>
+              `;
+            }
+            return `
+              <div class="cfg-row">
+                <div><strong>${escapeHtml(it.group)}</strong> · ${escapeHtml(it.label)} <span class="badge">${escapeHtml(it.options.join("/"))}</span></div>
+                <div><button class="btn btn-sm btn-danger" onclick="removeItem('${sec.id}', '${it.id}')">Remove</button></div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `).join("");
+    }
+
+    function updateNumericMeta(secId, itemId, field, rawVal) {
+      const sec = template.sections.find(s => s.id === secId);
+      if (!sec) return;
+      const it = sec.items.find(i => i.id === itemId);
+      if (!it) return;
+      const trimmed = rawVal.trim();
+      it[field] = trimmed === "" ? null : (Number.isNaN(parseFloat(trimmed)) ? null : parseFloat(trimmed));
+      safeSave(STORAGE_KEYS.template, template);
+      renderActiveSection();
+      showToast(`Updated ${it.label} (${field}).`);
+    }
+
+    function saveEngineers() {
+      const list = document.getElementById("configEngineersInput").value.split(",").map(s => s.trim()).filter(Boolean);
+      if (!list.length) return showToast("Enter at least one name.");
+      template.engineers = list;
+      if (currentForm.engineer && !list.includes(currentForm.engineer)) currentForm.engineer = "";
+      safeSave(STORAGE_KEYS.template, template);
+      persistDraft();
+      renderMetaControls();
+      showToast("Team list updated.");
+    }
+
+    function addCustomField() {
+      const secId = document.getElementById("newSecId").value;
+      const group = document.getElementById("newGroup").value.trim() || "General";
+      const label = document.getElementById("newLabel").value.trim();
+      const type = document.getElementById("newType").value;
+      const meta = document.getElementById("newMeta").value.trim();
+      if (!label) return showToast("Enter a parameter name.");
+
+      const sec = template.sections.find(s => s.id === secId);
+      const id = "custom_" + Date.now();
+      if (type === "number") sec.items.push({ id, group, label, type: "number", unit: meta || "", ref: null, min: null, max: null });
+      else {
+        const opts = meta.includes("/") ? meta.split("/").map(s => s.trim()) : ["NML", "ALM"];
+        sec.items.push({ id, group, label, type: "toggle", options: [opts[0], opts[1] || "Fault"], okOption: opts[0] });
+      }
+      safeSave(STORAGE_KEYS.template, template);
+      document.getElementById("newLabel").value = "";
+      renderConfig(); renderSidebar(); renderActiveSection();
+      showToast("Field added to checklist!");
+    }
+
+    function removeItem(secId, itemId) {
+      const sec = template.sections.find(s => s.id === secId);
+      if (!sec) return;
+      sec.items = sec.items.filter(i => i.id !== itemId);
+      safeSave(STORAGE_KEYS.template, template);
+      renderConfig(); renderSidebar(); renderActiveSection();
+      showToast("Item removed.");
+    }
+
+    function restoreDefaultConfig() {
+      if (!confirm("Restore default 6-page checklist template?")) return;
+      template = structuredClone(DEFAULT_TEMPLATE);
+      safeSave(STORAGE_KEYS.template, template);
+      activeSectionId = template.sections[0].id;
+      renderConfig(); renderMetaControls(); renderSidebar(); renderActiveSection();
+      showToast("Default template restored.");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    // ==================== INIT ====================
+    renderMetaControls();
+    renderSidebar();
+    renderActiveSection();
+  </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW error', err));
+    });
+  }
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist();
+  }
+</script>
+</body>
+</html>
