@@ -4,12 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="GS Daily Check" />
   <title>Ground Station Daily Shift Check</title>
   <style>
     /* ==================== DESIGN SYSTEM TOKENS (ui-ux-pro-max: Apple Native + Bento + Ops Dark) ==================== */
     :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
       --bg: #f5f5f7;
       --surface: #ffffff;
       --surface-2: #f8fafc;
@@ -75,7 +79,7 @@
       margin: 0; padding: 0;
       font-family: var(--font-sans);
       background: var(--bg); color: var(--text);
-      line-height: 1.45; min-height: 100vh;
+      line-height: 1.45; min-height: 100vh; min-height: 100dvh;
       transition: background 0.22s ease, color 0.22s ease;
     }
 
@@ -98,7 +102,7 @@
       backdrop-filter: saturate(180%) blur(18px);
       -webkit-backdrop-filter: saturate(180%) blur(18px);
       border-bottom: 1px solid var(--border-soft);
-      padding: 10px 20px;
+      padding: calc(10px + var(--safe-top)) calc(20px + var(--safe-right)) 10px calc(20px + var(--safe-left));
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     }
 
@@ -433,7 +437,8 @@
     .modal-backdrop {
       position: fixed; inset: 0; background: var(--backdrop); z-index: 100;
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-      display: none; align-items: center; justify-content: center; padding: 16px;
+      display: none; align-items: center; justify-content: center;
+      padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
     }
     .modal-backdrop.open { display: flex; }
     .modal {
@@ -443,7 +448,7 @@
 
     /* Toast Notification (Replaces jarring native alerts) */
     .toast-host {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: calc(24px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
       z-index: 120; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
     }
     .toast {
@@ -460,6 +465,16 @@
 
     .hidden { display: none !important; }
 
+    /* Setup password dialog */
+    .password-modal { max-width: 460px; }
+    .password-help { color: var(--text-muted); font-size: 13.5px; margin: 6px 0 16px; }
+    .password-field { margin-bottom: 12px; }
+    .password-error {
+      display: none; margin: 4px 0 12px; padding: 9px 11px; border-radius: 9px;
+      color: var(--bad); background: var(--bad-bg); border: 1px solid var(--bad-border); font-size: 13px;
+    }
+    .password-error.show { display: block; }
+
     @media print {
       body { background: #fff !important; color: #000 !important; }
       .topbar, .no-print, #view-entry, #view-hub, #view-config, .float-backdrop, .toast-host { display: none !important; }
@@ -469,10 +484,7 @@
   </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b1f33">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Daily Checklist">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body>
@@ -504,7 +516,7 @@
         <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
         Data Hub &amp; Compare
       </button>
-      <button class="nav-tab" onclick="switchTab('config', this)">
+      <button class="nav-tab" onclick="openProtectedConfig(this)">
         <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         Setup &amp; Ranges
       </button>
@@ -636,7 +648,11 @@
             <h2 class="card-title">Team, Equipment &amp; Ref / Range Setup</h2>
             <div class="card-subtitle">Manage Shift In-Charge names, edit Ref / Min / Max thresholds, or customize items</div>
           </div>
-          <button class="btn btn-danger btn-sm" onclick="restoreDefaultConfig()">Reset Default 6-Page List</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="openSetupPasswordModal('change')">Change Password</button>
+            <button class="btn btn-sm" onclick="lockSetup()">Lock Setup</button>
+            <button class="btn btn-danger btn-sm" onclick="restoreDefaultConfig()">Reset Default 6-Page List</button>
+          </div>
         </div>
 
         <div style="margin-bottom:18px;">
@@ -715,11 +731,40 @@
       <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border-soft);">
         <strong>Single-Shift Report Preview</strong>
         <div style="display:flex; gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="window.print()">Print / Save as PDF</button>
+          <button class="btn btn-primary btn-sm" onclick="printCurrentReport()">Print / Save as PDF</button>
           <button class="btn btn-sm" onclick="closeModal()">Close</button>
         </div>
       </div>
       <div id="reportContent"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SETUP PASSWORD MODAL ==================== -->
+  <div class="modal-backdrop" id="setupPasswordModal" role="dialog" aria-modal="true" aria-labelledby="setupPasswordTitle">
+    <div class="modal password-modal">
+      <form id="setupPasswordForm" onsubmit="event.preventDefault(); submitSetupPassword();">
+        <h2 class="card-title" id="setupPasswordTitle">Unlock Setup &amp; Ranges</h2>
+        <p class="password-help" id="setupPasswordHelp"></p>
+
+        <label class="password-field hidden" id="setupOldPasswordWrap">
+          <span class="field-label">Current password</span>
+          <input class="input" id="setupOldPassword" type="password" autocomplete="current-password" />
+        </label>
+        <label class="password-field">
+          <span class="field-label" id="setupPasswordLabel">Password</span>
+          <input class="input" id="setupPasswordInput" type="password" autocomplete="current-password" required />
+        </label>
+        <label class="password-field hidden" id="setupPasswordConfirmWrap">
+          <span class="field-label">Confirm password</span>
+          <input class="input" id="setupPasswordConfirm" type="password" autocomplete="new-password" />
+        </label>
+
+        <div class="password-error" id="setupPasswordError" role="alert"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn" onclick="closeSetupPasswordModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="setupPasswordSubmit">Unlock</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -960,7 +1005,8 @@
       template: "gs_full_template_v3",
       records: "gs_full_records_v3",
       draft: "gs_full_draft_v3",
-      theme: "gs_sample_theme_v2"
+      theme: "gs_sample_theme_v2",
+      setupLock: "gs_setup_lock_v1"
     };
 
     function safeLoad(key, fallback) {
@@ -1008,6 +1054,9 @@
     let activeSectionId = template.sections[0].id;
     let guidedIndex = 0;
     let autoNextEnabled = true;
+    let configUnlocked = false;
+    let pendingConfigButton = null;
+    let setupPasswordMode = "unlock";
 
     // ==================== TOAST FEEDBACK (ui-ux-pro-max) ====================
     function showToast(msg) {
@@ -1036,7 +1085,147 @@
       applyThemeUI();
     }
 
+    // ==================== PASSWORD-PROTECTED SETUP ====================
+    function randomSalt() {
+      if (window.crypto && crypto.getRandomValues) {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+      }
+      return String(Date.now()) + Math.random().toString(36).slice(2);
+    }
+
+    async function hashSetupPassword(password, salt) {
+      const source = `${salt}:${password}`;
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+        return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      // Fallback for an HTTP local-server test. GitHub Pages/iPad uses SHA-256 above.
+      let hash = 2166136261;
+      for (let i = 0; i < source.length; i++) {
+        hash ^= source.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return `fallback-${(hash >>> 0).toString(16)}`;
+    }
+
+    function showSetupPasswordError(message) {
+      const box = document.getElementById("setupPasswordError");
+      box.textContent = message;
+      box.classList.toggle("show", Boolean(message));
+    }
+
+    function openProtectedConfig(btn) {
+      if (configUnlocked) {
+        switchTab("config", btn);
+        return;
+      }
+      pendingConfigButton = btn;
+      openSetupPasswordModal(safeLoad(STORAGE_KEYS.setupLock, null) ? "unlock" : "create", btn);
+    }
+
+    function openSetupPasswordModal(mode, btn = null) {
+      if (btn) pendingConfigButton = btn;
+      setupPasswordMode = mode;
+      const isCreate = mode === "create";
+      const isChange = mode === "change";
+      const title = document.getElementById("setupPasswordTitle");
+      const help = document.getElementById("setupPasswordHelp");
+      const label = document.getElementById("setupPasswordLabel");
+      const submit = document.getElementById("setupPasswordSubmit");
+
+      title.textContent = isCreate ? "Create Setup Password" : isChange ? "Change Setup Password" : "Unlock Setup & Ranges";
+      help.textContent = isCreate
+        ? "Create a password (minimum 4 characters). It will be required whenever Setup & Ranges is opened."
+        : isChange
+          ? "Enter the current password, then choose a new password."
+          : "Enter the setup password to edit names, parameters, reference values and ranges.";
+      label.textContent = isChange ? "New password" : "Password";
+      submit.textContent = isCreate ? "Create & Open" : isChange ? "Change Password" : "Unlock";
+
+      document.getElementById("setupOldPasswordWrap").classList.toggle("hidden", !isChange);
+      document.getElementById("setupPasswordConfirmWrap").classList.toggle("hidden", !(isCreate || isChange));
+      document.getElementById("setupOldPassword").value = "";
+      document.getElementById("setupPasswordInput").value = "";
+      document.getElementById("setupPasswordConfirm").value = "";
+      document.getElementById("setupPasswordInput").autocomplete = (isCreate || isChange) ? "new-password" : "current-password";
+      showSetupPasswordError("");
+      document.getElementById("setupPasswordModal").classList.add("open");
+      setTimeout(() => (isChange ? document.getElementById("setupOldPassword") : document.getElementById("setupPasswordInput")).focus(), 50);
+    }
+
+    function closeSetupPasswordModal() {
+      document.getElementById("setupPasswordModal").classList.remove("open");
+      showSetupPasswordError("");
+    }
+
+    async function submitSetupPassword() {
+      const password = document.getElementById("setupPasswordInput").value;
+      const confirmation = document.getElementById("setupPasswordConfirm").value;
+      const oldPassword = document.getElementById("setupOldPassword").value;
+      const submit = document.getElementById("setupPasswordSubmit");
+      const currentLock = safeLoad(STORAGE_KEYS.setupLock, null);
+
+      showSetupPasswordError("");
+      submit.disabled = true;
+      try {
+        if (setupPasswordMode === "unlock") {
+          if (!currentLock || await hashSetupPassword(password, currentLock.salt) !== currentLock.hash) {
+            showSetupPasswordError("Incorrect password.");
+            return;
+          }
+          configUnlocked = true;
+          closeSetupPasswordModal();
+          switchTab("config", pendingConfigButton || document.querySelectorAll(".nav-tab")[2]);
+          showToast("Setup unlocked for this session.");
+          return;
+        }
+
+        if (setupPasswordMode === "change") {
+          if (!currentLock || await hashSetupPassword(oldPassword, currentLock.salt) !== currentLock.hash) {
+            showSetupPasswordError("Current password is incorrect.");
+            return;
+          }
+        }
+
+        if (password.length < 4) {
+          showSetupPasswordError("Use at least 4 characters.");
+          return;
+        }
+        if (password !== confirmation) {
+          showSetupPasswordError("The two passwords do not match.");
+          return;
+        }
+
+        const salt = randomSalt();
+        safeSave(STORAGE_KEYS.setupLock, { salt, hash: await hashSetupPassword(password, salt) });
+        configUnlocked = true;
+        closeSetupPasswordModal();
+        if (setupPasswordMode === "create") {
+          switchTab("config", pendingConfigButton || document.querySelectorAll(".nav-tab")[2]);
+          showToast("Setup password created.");
+        } else {
+          showToast("Setup password changed.");
+        }
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
+    function lockSetup() {
+      configUnlocked = false;
+      switchTab("entry", document.querySelectorAll(".nav-tab")[0]);
+      showToast("Setup locked.");
+    }
+
     function switchTab(tab, btn) {
+      if (tab === "config" && !configUnlocked) {
+        openProtectedConfig(btn);
+        return;
+      }
+      if (tab !== "config") configUnlocked = false;
       document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
       ["entry", "hub", "config"].forEach(t => document.getElementById("view-" + t).classList.toggle("hidden", t !== tab));
@@ -1738,6 +1927,68 @@
 
       document.getElementById("reportContent").innerHTML = html;
       document.getElementById("reportModal").classList.add("open");
+    }
+
+    function isStandalonePwa() {
+      return Boolean(window.navigator.standalone) ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    }
+
+    function buildPrintableReportDocument(reportHtml) {
+      return `<!DOCTYPE html>
+        <html lang="en"><head><meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Daily Shift Report</title>
+        <style>
+          *{box-sizing:border-box} body{margin:0;padding:18px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#0f172a;background:#fff;line-height:1.35}
+          .print-actions{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;gap:8px;padding:10px;margin:-18px -18px 16px;background:#f8fafc;border-bottom:1px solid #cbd5e1}
+          button{min-height:44px;padding:9px 15px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font:600 14px inherit;color:#0f172a}
+          button.primary{background:#0071e3;border-color:#0071e3;color:#fff}
+          table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:11px} th,td{padding:5px 6px;border:1px solid #cbd5e1;text-align:left;vertical-align:top} th{background:#f1f5f9;font-weight:700}
+          h2{font-size:20px} h3{break-after:avoid} img{max-width:100%}
+          @page{size:auto;margin:10mm}
+          @media print{body{padding:0}.print-actions{display:none!important} table{break-inside:auto} tr{break-inside:avoid;break-after:auto}}
+        </style></head><body>
+        <div class="print-actions">
+          <button type="button" onclick="window.close()">Close</button>
+          <button type="button" class="primary" id="printNowButton">Print / Save as PDF</button>
+        </div>
+        ${reportHtml}
+        </body></html>`;
+    }
+
+    function printCurrentReport() {
+      const report = document.getElementById("reportContent");
+      if (!report || !report.innerHTML.trim()) {
+        showToast("Open a shift report first.");
+        return;
+      }
+
+      // Safari prints the existing modal correctly. Installed iPad PWAs can ignore
+      // window.print(), so open a synchronous Safari print view from the user tap.
+      if (!isStandalonePwa()) {
+        window.print();
+        return;
+      }
+
+      const printWindow = window.open("about:blank", "_blank");
+      if (!printWindow) {
+        showToast("Allow the print window, then tap Print again.");
+        window.print();
+        return;
+      }
+
+      printWindow.document.open();
+      printWindow.document.write(buildPrintableReportDocument(report.innerHTML));
+      printWindow.document.close();
+      const printButton = printWindow.document.getElementById("printNowButton");
+      if (printButton) printButton.addEventListener("click", () => printWindow.print());
+      printWindow.focus();
+      // Try the print sheet automatically; the visible button remains as a reliable fallback.
+      printWindow.setTimeout(() => {
+        try { printWindow.print(); } catch {}
+      }, 350);
+      showToast("Print view opened. Choose Print / Save as PDF.");
     }
 
     function closeModal() { document.getElementById("reportModal").classList.remove("open"); }
