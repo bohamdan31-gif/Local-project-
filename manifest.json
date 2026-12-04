@@ -1,6 +1,6 @@
 {
-  "name": "Ground Station Daily Shift Check",
-  "short_name": "Daily Checklist",
+  "name": "Ground Station Daily Shift Check V3 Test",
+  "short_name": "Checklist V3",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

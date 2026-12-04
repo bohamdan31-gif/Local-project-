@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-  <meta name="apple-mobile-web-app-title" content="GS Daily Check" />
-  <title>Ground Station Daily Shift Check</title>
+  <meta name="apple-mobile-web-app-title" content="GS Check V3 Test" />
+  <title>Ground Station Daily Shift Check — V3 Test</title>
   <style>
     /* ==================== DESIGN SYSTEM TOKENS (ui-ux-pro-max: Apple Native + Bento + Ops Dark) ==================== */
     :root {
@@ -731,7 +731,7 @@
       <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border-soft);">
         <strong>Single-Shift Report Preview</strong>
         <div style="display:flex; gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="printCurrentReport()">Print / Save as PDF</button>
+          <button class="btn btn-primary btn-sm" id="downloadPdfButton" onclick="downloadCurrentReportPDF()">Download PDF</button>
           <button class="btn btn-sm" onclick="closeModal()">Close</button>
         </div>
       </div>
@@ -771,6 +771,7 @@
   <!-- Toast Host -->
   <div class="toast-host" id="toastHost"></div>
 
+  <script src="pdf-lib.min.js"></script>
   <script>
     // ==================== FULL 6-PAGE TEMPLATE ====================
     const DEFAULT_TEMPLATE = {
@@ -1023,6 +1024,7 @@
       safeSave(STORAGE_KEYS.template, template);
     }
 
+    let currentReportRecordId = null;
     let records = safeLoad(STORAGE_KEYS.records, null);
     if (!records) {
       records = createDemoRecords();
@@ -1887,6 +1889,7 @@
     function openReportModal(id) {
       const rec = records.find(r => r.id === id);
       if (!rec) return;
+      currentReportRecordId = id;
 
       let html = `
         <div style="border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
@@ -1929,66 +1932,371 @@
       document.getElementById("reportModal").classList.add("open");
     }
 
-    function isStandalonePwa() {
-      return Boolean(window.navigator.standalone) ||
-        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    // ==================== OFFLINE PDF GENERATOR (V3) ====================
+    // The report is drawn to A4 canvases with the browser's own Unicode text
+    // renderer, then packaged as a real multi-page PDF by the locally cached
+    // pdf-lib bundle. No network call and no browser print command are used.
+    const PDF_RENDER = {
+      width: 1240,
+      height: 1754,
+      marginX: 70,
+      top: 70,
+      bottom: 86,
+      contentWidth: 1100
+    };
+
+    function makePdfCanvas() {
+      const canvas = document.createElement("canvas");
+      canvas.width = PDF_RENDER.width;
+      canvas.height = PDF_RENDER.height;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.textBaseline = "top";
+      ctx.direction = "ltr";
+      return { canvas, ctx, y: PDF_RENDER.top };
     }
 
-    function buildPrintableReportDocument(reportHtml) {
-      return `<!DOCTYPE html>
-        <html lang="en"><head><meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Daily Shift Report</title>
-        <style>
-          *{box-sizing:border-box} body{margin:0;padding:18px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#0f172a;background:#fff;line-height:1.35}
-          .print-actions{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;gap:8px;padding:10px;margin:-18px -18px 16px;background:#f8fafc;border-bottom:1px solid #cbd5e1}
-          button{min-height:44px;padding:9px 15px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font:600 14px inherit;color:#0f172a}
-          button.primary{background:#0071e3;border-color:#0071e3;color:#fff}
-          table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:11px} th,td{padding:5px 6px;border:1px solid #cbd5e1;text-align:left;vertical-align:top} th{background:#f1f5f9;font-weight:700}
-          h2{font-size:20px} h3{break-after:avoid} img{max-width:100%}
-          @page{size:auto;margin:10mm}
-          @media print{body{padding:0}.print-actions{display:none!important} table{break-inside:auto} tr{break-inside:avoid;break-after:auto}}
-        </style></head><body>
-        <div class="print-actions">
-          <button type="button" onclick="window.close()">Close</button>
-          <button type="button" class="primary" id="printNowButton">Print / Save as PDF</button>
-        </div>
-        ${reportHtml}
-        </body></html>`;
+    function pdfText(value, fallback = "—") {
+      const text = String(value ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
+      return text || fallback;
     }
 
-    function printCurrentReport() {
-      const report = document.getElementById("reportContent");
-      if (!report || !report.innerHTML.trim()) {
+    function splitLongPdfToken(ctx, token, maxWidth) {
+      const chunks = [];
+      let chunk = "";
+      Array.from(token).forEach(char => {
+        const attempt = chunk + char;
+        if (chunk && ctx.measureText(attempt).width > maxWidth) {
+          chunks.push(chunk);
+          chunk = char;
+        } else {
+          chunk = attempt;
+        }
+      });
+      if (chunk) chunks.push(chunk);
+      return chunks.length ? chunks : [""];
+    }
+
+    function wrapPdfText(ctx, value, maxWidth) {
+      const text = pdfText(value);
+      const rawWords = text.split(" ");
+      const words = [];
+      rawWords.forEach(word => {
+        if (ctx.measureText(word).width > maxWidth) words.push(...splitLongPdfToken(ctx, word, maxWidth));
+        else words.push(word);
+      });
+      const lines = [];
+      let line = "";
+      words.forEach(word => {
+        const attempt = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(attempt).width > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = attempt;
+        }
+      });
+      if (line) lines.push(line);
+      return lines.length ? lines : ["—"];
+    }
+
+    function drawPdfLines(ctx, lines, x, y, lineHeight, color = "#0f172a", align = "left") {
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      lines.forEach((line, index) => ctx.fillText(line, x, y + index * lineHeight));
+      ctx.textAlign = "left";
+    }
+
+    function drawPdfPageHeading(page, rec, continued = false) {
+      const { ctx } = page;
+      ctx.fillStyle = "#0f172a";
+      ctx.font = '700 31px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText("Satellite Ground Station — Daily Shift Report", PDF_RENDER.marginX, page.y);
+      page.y += 42;
+      ctx.fillStyle = "#475569";
+      ctx.font = '500 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(continued ? "Standalone Single-Shift Archive Record — continued" : "Standalone Single-Shift Archive Record", PDF_RENDER.marginX, page.y);
+      page.y += 42;
+
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(PDF_RENDER.marginX, page.y);
+      ctx.lineTo(PDF_RENDER.width - PDF_RENDER.marginX, page.y);
+      ctx.stroke();
+      page.y += 22;
+
+      ctx.font = '700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(`Shift: ${pdfText(rec.shift)}`, PDF_RENDER.marginX, page.y);
+      ctx.fillText(`Shift In-Charge: ${pdfText(rec.engineer)}`, 310, page.y);
+      ctx.fillText(`Date / Time: ${pdfText(rec.dateTime).replace("T", " ")}`, 720, page.y);
+      page.y += 44;
+    }
+
+    function drawPdfTableHeader(page, columns) {
+      const { ctx } = page;
+      const h = 48;
+      let x = PDF_RENDER.marginX;
+      ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      columns.forEach(col => {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(x, page.y, col.width, h);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, page.y, col.width, h);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(col.label, x + 9, page.y + 14);
+        x += col.width;
+      });
+      page.y += h;
+    }
+
+    function drawPdfTableRow(page, columns, cells, statusState) {
+      const { ctx } = page;
+      ctx.font = '500 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      const wrapped = cells.map((cell, index) => wrapPdfText(ctx, cell, columns[index].width - 18));
+      const lineHeight = 21;
+      const rowHeight = Math.max(48, Math.max(...wrapped.map(lines => lines.length)) * lineHeight + 18);
+      let x = PDF_RENDER.marginX;
+      columns.forEach((col, index) => {
+        ctx.fillStyle = index === 2 ? "#f8fafc" : "#ffffff";
+        ctx.fillRect(x, page.y, col.width, rowHeight);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.25;
+        ctx.strokeRect(x, page.y, col.width, rowHeight);
+        const color = index === 4
+          ? (statusState === "bad" ? "#b91c1c" : statusState === "warn" ? "#b45309" : statusState === "ok" ? "#15803d" : "#475569")
+          : "#0f172a";
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x + 4, page.y + 4, col.width - 8, rowHeight - 8);
+        ctx.clip();
+        if (index === 2 || index === 4) ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        else ctx.font = '500 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        drawPdfLines(ctx, wrapped[index], x + 9, page.y + 10, lineHeight, color);
+        ctx.restore();
+        x += col.width;
+      });
+      page.y += rowHeight;
+      return rowHeight;
+    }
+
+    function addPdfFooter(page, pageNumber, pageCount) {
+      const { ctx } = page;
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(PDF_RENDER.marginX, PDF_RENDER.height - 58);
+      ctx.lineTo(PDF_RENDER.width - PDF_RENDER.marginX, PDF_RENDER.height - 58);
+      ctx.stroke();
+      ctx.font = '500 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("Ground Station Daily Shift Check", PDF_RENDER.marginX, PDF_RENDER.height - 42);
+      ctx.textAlign = "right";
+      ctx.fillText(`Page ${pageNumber} of ${pageCount}`, PDF_RENDER.width - PDF_RENDER.marginX, PDF_RENDER.height - 42);
+      ctx.textAlign = "left";
+    }
+
+    function createReportCanvases(rec) {
+      const pages = [];
+      const columns = [
+        { label: "Subsystem", width: 190 },
+        { label: "Parameter", width: 350 },
+        { label: "Reading", width: 170 },
+        { label: "Ref / Range", width: 225 },
+        { label: "Status", width: 165 }
+      ];
+      const maxY = PDF_RENDER.height - PDF_RENDER.bottom;
+      let page = makePdfCanvas();
+      pages.push(page);
+      drawPdfPageHeading(page, rec, false);
+
+      const newPage = () => {
+        page = makePdfCanvas();
+        pages.push(page);
+        drawPdfPageHeading(page, rec, true);
+      };
+
+      template.sections.forEach(sec => {
+        const estimatedStart = 42 + 48 + 52;
+        if (page.y + estimatedStart > maxY) newPage();
+        const ctx = page.ctx;
+        ctx.font = '700 23px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = "#0071e3";
+        ctx.fillText(pdfText(sec.title), PDF_RENDER.marginX, page.y);
+        page.y += 38;
+        drawPdfTableHeader(page, columns);
+
+        sec.items.forEach(item => {
+          const rawValue = rec.values[item.id];
+          const value = rawValue ?? "—";
+          const status = evaluateItem(item, rawValue);
+          let refStr = "—";
+          if (item.type === "number") {
+            const refPart = (item.ref !== null && item.ref !== undefined && item.ref !== "") ? `${item.ref} ${item.unit || ""}` : "—";
+            refStr = refPart + (hasRange(item) ? ` (${item.min}..${item.max})` : "");
+          } else {
+            refStr = item.neutral ? "Mode" : (item.okOption || "—");
+          }
+          const reading = `${pdfText(value)}${value !== "—" && item.unit ? ` ${item.unit}` : ""}`;
+          page.ctx.font = '500 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+          const previewLines = [item.group, item.label, reading, refStr, status.text || "—"]
+            .map((cell, index) => wrapPdfText(page.ctx, cell, columns[index].width - 18));
+          const required = Math.max(48, Math.max(...previewLines.map(lines => lines.length)) * 21 + 18);
+          if (page.y + required > maxY) {
+            newPage();
+            page.ctx.font = '700 23px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+            page.ctx.fillStyle = "#0071e3";
+            page.ctx.fillText(`${pdfText(sec.title)} — continued`, PDF_RENDER.marginX, page.y);
+            page.y += 38;
+            drawPdfTableHeader(page, columns);
+          }
+          drawPdfTableRow(page, columns, [item.group, item.label, reading, refStr, status.text || "—"], status.state);
+        });
+        page.y += 24;
+      });
+
+      page.ctx.font = '500 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      const allRemarksLines = wrapPdfText(page.ctx, rec.remarks || "None", PDF_RENDER.contentWidth - 30);
+      let remainingRemarks = [...allRemarksLines];
+      let remarksPart = 0;
+      const signatureElement = document.querySelector("#reportContent img");
+
+      while (remainingRemarks.length) {
+        let availableLines = Math.floor((maxY - page.y - 48) / 25);
+        if (availableLines < 1) {
+          newPage();
+          availableLines = Math.floor((maxY - page.y - 48) / 25);
+        }
+        const lines = remainingRemarks.splice(0, availableLines);
+        const remarksHeight = Math.max(74, lines.length * 25 + 48);
+        page.ctx.fillStyle = "#f8fafc";
+        page.ctx.fillRect(PDF_RENDER.marginX, page.y, PDF_RENDER.contentWidth, remarksHeight);
+        page.ctx.strokeStyle = "#cbd5e1";
+        page.ctx.lineWidth = 1.5;
+        page.ctx.strokeRect(PDF_RENDER.marginX, page.y, PDF_RENDER.contentWidth, remarksHeight);
+        page.ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        page.ctx.fillStyle = "#0f172a";
+        page.ctx.fillText(remarksPart ? "Remarks — continued:" : "Remarks:", PDF_RENDER.marginX + 14, page.y + 13);
+        page.ctx.font = '500 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        drawPdfLines(page.ctx, lines, PDF_RENDER.marginX + 14, page.y + 39, 25);
+        page.y += remarksHeight + 20;
+        remarksPart += 1;
+        if (remainingRemarks.length) newPage();
+      }
+
+      if (rec.signature && page.y + 150 > maxY) newPage();
+      if (rec.signature) {
+        page.ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        page.ctx.fillStyle = "#0f172a";
+        page.ctx.fillText("Shift In-Charge Signature:", PDF_RENDER.marginX, page.y);
+        page.y += 28;
+        page.ctx.fillStyle = "#ffffff";
+        page.ctx.fillRect(PDF_RENDER.marginX, page.y, 360, 95);
+        page.ctx.strokeStyle = "#cbd5e1";
+        page.ctx.strokeRect(PDF_RENDER.marginX, page.y, 360, 95);
+        if (signatureElement && signatureElement.complete && signatureElement.naturalWidth) {
+          const ratio = Math.min(340 / signatureElement.naturalWidth, 79 / signatureElement.naturalHeight);
+          const w = signatureElement.naturalWidth * ratio;
+          const h = signatureElement.naturalHeight * ratio;
+          page.ctx.drawImage(signatureElement, PDF_RENDER.marginX + 10, page.y + 8, w, h);
+        } else {
+          page.ctx.font = '500 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+          page.ctx.fillStyle = "#64748b";
+          page.ctx.fillText("Signature retained in the shift record.", PDF_RENDER.marginX + 14, page.y + 36);
+        }
+        page.y += 110;
+      }
+
+      pages.forEach((item, index) => addPdfFooter(item, index + 1, pages.length));
+      return pages.map(item => item.canvas);
+    }
+
+    function reportPdfFilename(rec) {
+      const date = pdfText(rec.dateTime, new Date().toISOString()).slice(0, 10).replace(/[^0-9-]/g, "");
+      const shift = pdfText(rec.shift, "Shift").replace(/[^a-z0-9_-]+/gi, "-");
+      return `GS_Daily_Shift_${date}_${shift}.pdf`;
+    }
+
+    function savePdfBlobFallback(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.target = "_blank";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showToast("PDF created. If it opens in a viewer, use Share → Save to Files.");
+    }
+
+    async function downloadCurrentReportPDF() {
+      const rec = records.find(r => r.id === currentReportRecordId);
+      if (!rec) {
         showToast("Open a shift report first.");
         return;
       }
-
-      // Safari prints the existing modal correctly. Installed iPad PWAs can ignore
-      // window.print(), so open a synchronous Safari print view from the user tap.
-      if (!isStandalonePwa()) {
-        window.print();
+      if (!window.PDFLib || !window.PDFLib.PDFDocument) {
+        showToast("PDF engine is not available. Reopen the app once while online to finish the V3 update.");
         return;
       }
 
-      const printWindow = window.open("about:blank", "_blank");
-      if (!printWindow) {
-        showToast("Allow the print window, then tap Print again.");
-        window.print();
-        return;
+      const button = document.getElementById("downloadPdfButton");
+      const originalLabel = button ? button.textContent : "Download PDF";
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Creating PDF…";
       }
 
-      printWindow.document.open();
-      printWindow.document.write(buildPrintableReportDocument(report.innerHTML));
-      printWindow.document.close();
-      const printButton = printWindow.document.getElementById("printNowButton");
-      if (printButton) printButton.addEventListener("click", () => printWindow.print());
-      printWindow.focus();
-      // Try the print sheet automatically; the visible button remains as a reliable fallback.
-      printWindow.setTimeout(() => {
-        try { printWindow.print(); } catch {}
-      }, 350);
-      showToast("Print view opened. Choose Print / Save as PDF.");
+      try {
+        const canvases = createReportCanvases(rec);
+        const { PDFDocument } = window.PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        pdfDoc.setTitle("Satellite Ground Station — Daily Shift Report");
+        pdfDoc.setSubject(`Shift ${pdfText(rec.shift)} — ${pdfText(rec.dateTime).replace("T", " ")}`);
+        pdfDoc.setCreator("Ground Station Daily Shift Check V3");
+        pdfDoc.setProducer("Ground Station Daily Shift Check V3 (offline)");
+
+        for (const canvas of canvases) {
+          const jpg = canvas.toDataURL("image/jpeg", 0.9);
+          const image = await pdfDoc.embedJpg(jpg);
+          const pdfPage = pdfDoc.addPage([595.28, 841.89]);
+          pdfPage.drawImage(image, { x: 0, y: 0, width: 595.28, height: 841.89 });
+        }
+
+        const bytes = await pdfDoc.save({ useObjectStreams: false });
+        const filename = reportPdfFilename(rec);
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const file = new File([blob], filename, { type: "application/pdf", lastModified: Date.now() });
+
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: "Daily Shift Report",
+              text: `Shift ${pdfText(rec.shift)} — ${pdfText(rec.dateTime).replace("T", " ")}`
+            });
+            showToast("PDF created. Choose Save to Files from the share sheet.");
+          } catch (shareError) {
+            if (shareError && shareError.name === "AbortError") showToast("PDF sharing cancelled.");
+            else savePdfBlobFallback(blob, filename);
+          }
+        } else {
+          savePdfBlobFallback(blob, filename);
+        }
+      } catch (error) {
+        console.error("Offline PDF generation failed:", error);
+        showToast("Could not create the PDF. Keep this report open and try again.");
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = originalLabel;
+        }
+      }
     }
 
     function closeModal() { document.getElementById("reportModal").classList.remove("open"); }

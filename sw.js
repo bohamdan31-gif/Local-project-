@@ -1,10 +1,11 @@
 // Ground Station Daily Shift Check - Service Worker
-// Version 2: refreshes the corrected iPad build while retaining full offline use.
-const CACHE = 'daily-checklist-v2-20261204';
+// Version 3 test: caches the local PDF engine for fully offline file generation.
+const CACHE = 'gs-checklist-v3test-20261204';
 const APP_FILES = [
   './',
   './index.html',
   './manifest.json',
+  './pdf-lib.min.js',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'
@@ -23,7 +24,7 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(key => key.startsWith('daily-checklist-') && key !== CACHE)
+          .filter(key => key.startsWith('gs-checklist-v3test-') && key !== CACHE)
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -33,7 +34,6 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
